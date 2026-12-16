@@ -11,5 +11,6 @@ python-barcode>=0.15,<1.0
 imagehash>=4.3,<5.0
 numpy>=1.26,<3.0
 boto3>=1.34,<2.0
+requests>=2.31,<3.0
 pytest>=8.0,<9.0
 pypdf>=4.0,<6.0
