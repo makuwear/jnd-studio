@@ -45,26 +45,34 @@
    1. Tokens
    ========================================================================== */
 :root {
-    --ivory: #FBF8F3;
+    --ivory: #F6FAF7;
     --paper: #FFFFFF;
-    --cream: #F4EEE4;
-    --ink: #1F1B16;
-    --ink-soft: #6E655A;
-    --line: #E8E0D4;
-    --line-strong: #D5C9B8;
+    --cream: #EEF5F0;
+    --ink: #16231C;
+    --ink-soft: #576B60;
+    --line: #DDE8E0;
+    --line-strong: #C5D7CA;
 
-    --gold: #A8823C;
-    --gold-deep: #7E5F28;
-    --gold-tint: #F3EAD8;
+    --gold: #2F7D57;
+    --gold-deep: #236143;
+    --gold-tint: #E6F4EC;
 
-    --emerald: #2F6B57;
-    --emerald-tint: #EFF6F3;
-    --ruby: #A33A3A;
+    --pastel-rose: #FCE8EC;
+    --pastel-peach: #FDF0E4;
+    --pastel-butter: #FBF6DC;
+    --pastel-mint: #E6F4EC;
+    --pastel-sky: #E8F2FC;
+    --pastel-lavender: #F0ECFA;
+    --pastel-spectrum: linear-gradient(90deg, #F6B8C6 0%, #F7CEAD 20%, #F2E29E 40%, #AEE0C4 60%, #ADD2F5 80%, #CBBDF2 100%);
+
+    --emerald: #2F7D57;
+    --emerald-tint: #E6F4EC;
+    --ruby: #B84242;
     --ruby-tint: #FDF2F2;
-    --sapphire: #2E4D74;
-    --sapphire-tint: #F0F4F9;
+    --sapphire: #366494;
+    --sapphire-tint: #EDF4FC;
 
-    --font-display: "Cormorant Garamond", Georgia, serif;
+    --font-display: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
     --t-12: 12px;
@@ -115,7 +123,8 @@ body {
     line-height: 1.55;
     color: var(--ink);
     background-color: var(--ivory);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.022'/%3E%3C/svg%3E");
+    border-top: 2px solid transparent;
+    border-image: var(--pastel-spectrum) 1;
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
 }
@@ -178,7 +187,7 @@ img {
     width: 34px;
     height: 34px;
     border-radius: var(--r-pill);
-    background: linear-gradient(135deg, #A8823C 0%, #DFC89B 100%);
+    background: var(--pastel-spectrum);
     padding: 1.5px;
     display: inline-flex;
     align-items: center;
@@ -537,10 +546,10 @@ body.sidebar-collapsed .nav-item {
 .page-title {
     margin: 0;
     font-family: var(--font-display);
-    font-size: var(--t-36);
-    font-weight: 700;
-    line-height: 1.1;
-    letter-spacing: -0.01em;
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
     color: var(--ink);
 }
 
@@ -696,9 +705,15 @@ body.sidebar-collapsed .nav-item {
 .stat-tile {
     background: var(--paper);
     border: 1px solid var(--line);
+    border-top: 2px solid var(--gold);
     border-radius: var(--r-card);
     padding: var(--s-3) var(--s-4);
 }
+
+.stat-tile:nth-child(1) { border-top-color: #8FD3B0; }
+.stat-tile:nth-child(2) { border-top-color: #9CC7F0; }
+.stat-tile:nth-child(3) { border-top-color: #BFB0EB; }
+.stat-tile:nth-child(4) { border-top-color: #F2BFA0; }
 
 .stat-label {
     font-size: var(--t-12);

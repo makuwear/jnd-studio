@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#A8823C">
+    <meta name="theme-color" content="#2F7D57">
     <meta name="mobile-web-app-capable" content="yes">
     <link rel="manifest" href="/manifest.json">
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Ccircle cx='18' cy='18' r='16' fill='%23FFFFFF' stroke='%23A8823C' stroke-width='2'/%3E%3Ctext x='18' y='24' text-anchor='middle' font-family='Georgia,serif' font-size='18' font-weight='700' fill='%237E5F28'%3E{{ business_name[:1]|upper }}%3C/text%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Ccircle cx='18' cy='18' r='16' fill='%23E6F4EC' stroke='%232F7D57' stroke-width='2'/%3E%3Ctext x='18' y='24' text-anchor='middle' font-family='Inter,sans-serif' font-size='17' font-weight='600' fill='%23236143'%3E{{ business_name[:1]|upper }}%3C/text%3E%3C/svg%3E">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
     <title>{% block title %}{{ business_name }}{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.min.css') }}">
