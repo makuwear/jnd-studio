@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Clients - {{ business_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<span>Studio</span> <span>/</span> <strong>Clients</strong>
+{% endblock %}
+
+{% block page_tip %}Tip: click any client row to open their orders{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <p class="eyebrow">Clients</p>
+        <h1 class="page-title">Clients</h1>
+        <p class="page-subtitle tabular">{{ clients|length }} client{{ "" if clients|length == 1 else "s" }}</p>
+    </div>
+    <div class="actions-row">
+        <a href="{{ url_for('client_new') }}" class="btn btn-primary">
+            <svg class="icon"><use href="#i-plus"/></svg> Add client
+        </a>
+    </div>
+</div>
+
+{% if clients %}
+{% set total_orders = clients|sum(attribute='order_count') %}
+<div class="stats-strip">
+    <div class="stat-tile">
+        <div class="stat-label">Total clients</div>
+        <div class="stat-value" data-countup="{{ clients|length }}" data-decimals="0">{{ clients|length }}</div>
+    </div>
+    <div class="stat-tile">
+        <div class="stat-label">Total orders</div>
+        <div class="stat-value" data-countup="{{ total_orders }}" data-decimals="0">{{ total_orders }}</div>
+    </div>
+</div>
+
+<div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>Client</th>
+                <th>Phone</th>
+                <th class="num-col">Orders</th>
+                <th>Notes</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in clients %}
+            {% set parts = c.name.split() %}
+            {% set initials = (parts[0][:1] ~ (parts[1][:1] if parts|length > 1 else ''))|upper %}
+            <tr data-href="{{ url_for('client_detail', client_id=c.id) }}" data-searchable="{{ c.name }} {{ c.phone }} {{ c.notes }}">
+                <td>
+                    <div class="client-cell">
+                        <span class="avatar-circle" aria-hidden="true">{{ initials }}</span>
+                        <a href="{{ url_for('client_detail', client_id=c.id) }}"><strong>{{ c.name }}</strong></a>
+                    </div>
+                </td>
+                <td class="tabular text-soft">{{ c.phone or "—" }}</td>
+                <td class="num-col">{{ c.order_count }}</td>
+                <td class="text-soft">{{ c.notes[:60] ~ ("..." if c.notes|length > 60 else "") if c.notes else "—" }}</td>
+                <td>
+                    <div class="actions-row">
+                        <a href="{{ url_for('client_detail', client_id=c.id) }}" class="btn btn-secondary btn-sm">Open</a>
+                        <form method="post" action="{{ url_for('client_delete', client_id=c.id) }}"
+                              data-confirm-title="Delete client '{{ c.name|e }}'?"
+                              data-confirm-body="All orders for this client will also be removed. This can't be undone."
+                              onsubmit="return this.dataset.confirmed ? true : confirm('Delete client \'{{ c.name|e }}\'?');" style="margin:0;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<a href="{{ url_for('client_new') }}" class="btn btn-primary fab-primary" aria-label="Add client">
+    <svg class="icon"><use href="#i-plus"/></svg> Add client
+</a>
+{% else %}
+<div class="empty-state">
+    <svg width="72" height="72" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+        <rect x="14" y="26" width="44" height="28" rx="4" stroke="#1F1B16" stroke-width="1.5"/>
+        <path d="M14 34h44M28 26v-4a8 8 0 0 1 16 0v4" stroke="currentColor" stroke-width="1.5"/>
+        <circle cx="36" cy="43" r="3" stroke="currentColor" stroke-width="1.5"/>
+    </svg>
+    <h2 class="empty-title">No clients yet.</h2>
+    <p class="empty-desc">Add a client to start building orders and PDFs.</p>
+    <a href="{{ url_for('client_new') }}" class="btn btn-primary">Add client</a>
+</div>
+{% endif %}
+{% endblock %}

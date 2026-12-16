@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Sign in - {{ business_name }}{% endblock %}
+
+{% block unauth_content %}
+<div class="login-split">
+    <div class="login-showcase" aria-hidden="true">
+        <svg width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <ellipse cx="100" cy="146" rx="64" ry="18" stroke="#A8823C" stroke-width="1.5" fill="#FBF8F3"/>
+            <path d="M52 140c0-10 21-18 48-18s48 8 48 18" stroke="#E8E0D4" stroke-width="1.5"/>
+            <circle cx="100" cy="96" r="34" stroke="#1F1B16" stroke-width="2"/>
+            <circle cx="100" cy="96" r="27" stroke="#A8823C" stroke-width="1.2"/>
+            <path d="M84 58h32l8 12-24 20-24-20z" fill="#FFFFFF" stroke="#1F1B16" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M76 70h48M100 90 91 70l9-12 9 12z" stroke="#A8823C" stroke-width="1.2" stroke-linejoin="round"/>
+        </svg>
+        <div class="login-showcase-caption">{{ business_name }}</div>
+    </div>
+
+    <div class="login-pane">
+        <div class="login-box">
+            <div class="login-brand">
+                <span class="monogram"><span class="monogram-inner">{{ business_name[:1]|upper }}</span></span>
+                <h1 class="login-shop">{{ business_name }}</h1>
+            </div>
+            <p class="login-sub">Sign in to your studio</p>
+            <form method="post" action="{{ url_for('login') }}" data-loading="Signing in…">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% if next_url %}
+                <input type="hidden" name="next" value="{{ next_url }}">
+                {% endif %}
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <div class="input-wrap">
+                        <input type="password" id="password" name="password" required autofocus style="padding-right:52px;">
+                        <button type="button" class="pw-toggle" data-pw-toggle="password">Show</button>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%;">Sign in</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Bulk upload - {{ business_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<a href="{{ url_for('designs_list') }}">Designs</a> <span>/</span> <strong>Bulk upload</strong>
+{% endblock %}
+
+{% block page_tip %}Tip: folder or parent PDF names supply weight &amp; mm{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <p class="eyebrow">Catalog</p>
+        <h1 class="page-title">Bulk upload</h1>
+        <p class="page-subtitle">Import design folders from a .zip or .rar archive (max 2 GB)</p>
+    </div>
+</div>
+
+<div class="panel form-panel">
+    <form method="post" enctype="multipart/form-data" data-loading="Uploading…">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="form-group">
+            <label for="zip_file">Archive file (.zip or .rar)</label>
+            <div class="file-drop">
+                <input type="file" id="zip_file" name="zip_file" accept=".zip,.rar" required>
+                <div class="file-drop-preview">
+                    <svg class="icon"><use href="#i-upload"/></svg>
+                </div>
+                <div>
+                    <div class="file-drop-title">Drop .zip or .rar here or browse</div>
+                    <div class="file-drop-meta">Reads weight (g/gm/grm) &amp; width (mm) from folder or parent PDF names</div>
+                </div>
+                <span class="file-drop-change">Change</span>
+            </div>
+        </div>
+
+        <div class="actions-row">
+            <button type="submit" class="btn btn-primary">Upload and import</button>
+            <a href="{{ url_for('designs_list') }}" class="btn btn-ghost">Cancel</a>
+        </div>
+    </form>
+</div>
+
+{% if gdrive_enabled %}
+<div class="panel form-panel" style="margin-top:20px;">
+    <h2 class="section-title" style="margin-bottom:6px;">Sync from Google Drive</h2>
+    <p class="field-hint" style="margin-bottom:16px;">
+        For huge batches (100 MB &ndash; 300 GB+), upload your extracted design folders into <strong>JND Studio Cloud / Inbox</strong> in Google Drive, then click below.
+    </p>
+    <form method="post" action="{{ url_for('design_sync_gdrive') }}" data-loading="Syncing…">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-secondary">
+            <svg class="icon"><use href="#i-upload"/></svg> Sync from Google Drive
+        </button>
+    </form>
+</div>
+{% endif %}
+
+{% if results %}
+<div class="gold-divider"><span class="gold-divider-diamond"></span></div>
+<div class="section-block">
+    <div class="section-header">
+        <h2 class="section-title">Import summary</h2>
+        <span class="result-count tabular">
+            Imported: {{ results.imported|length }}{% if results.skipped %} &middot; Skipped: {{ results.skipped|length }}{% endif %}
+        </span>
+    </div>
+
+    {% if results.imported %}
+    <div class="table-wrap" style="margin-bottom:16px;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Design name</th>
+                    <th class="num-col">Weight</th>
+                    <th class="num-col">Width</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in results.imported %}
+                <tr>
+                    <td><strong>{{ item.name }}</strong></td>
+                    <td class="num-col">{{ "%.2f"|format(item.weight) }} g</td>
+                    <td class="num-col">{{ "%.2f"|format(item.width) }} mm</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    {% if results.skipped %}
+    <div class="panel" style="border-left:4px solid var(--ruby);">
+        <strong>Skipped folders</strong>
+        <ul style="margin:8px 0 0; padding-left:18px; color:var(--ruby);">
+            {% for s in results.skipped %}
+            <li><strong>{{ s.folder }}</strong>: {{ s.reason }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

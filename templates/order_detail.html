@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+{% block title %}{{ order.order_number }} - {{ business_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<a href="{{ url_for('clients_list') }}">Clients</a>
+<span>/</span>
+<a href="{{ url_for('client_detail', client_id=order.client_id) }}">{{ order.client_name }}</a>
+<span>/</span>
+<strong class="tabular">Order #{{ "%04d"|format(order.id) }}</strong>
+{% endblock %}
+
+{% block page_tip %}Tip: click a design below to add it to the order{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <p class="eyebrow">Order</p>
+        <h1 class="page-title tabular">{{ order.order_number }} &mdash; {{ order.client_name }}</h1>
+        <p class="page-subtitle tabular">
+            <span data-date="{{ order.created_at[:10] }}">{{ order.created_at[:10] }}</span>{% if order.client_phone %} &middot; {{ order.client_phone }}{% endif %}
+        </p>
+    </div>
+    <div class="actions-row">
+        {% if selected_items %}
+        <a href="{{ url_for('order_stl_zip', order_id=order.id) }}" class="btn btn-secondary">
+            <svg class="icon"><use href="#i-download"/></svg> Download all STL (.zip)
+        </a>
+        {% endif %}
+        <a href="{{ url_for('order_pdf', order_id=order.id) }}" class="btn btn-primary">
+            <svg class="icon"><use href="#i-download"/></svg> Download PDF
+        </a>
+    </div>
+</div>
+
+{% set total_weight = selected_items|sum(attribute='weight_grams') %}
+<div class="stats-strip">
+    <div class="stat-tile">
+        <div class="stat-label">Order</div>
+        <div class="stat-value tabular">#{{ "%04d"|format(order.id) }}</div>
+    </div>
+    <div class="stat-tile">
+        <div class="stat-label">Selected pieces</div>
+        <div class="stat-value tabular" data-countup="{{ selected_items|length }}" data-decimals="0">{{ selected_items|length }}</div>
+    </div>
+    <div class="stat-tile">
+        <div class="stat-label">Total weight</div>
+        <div class="stat-value tabular"><span data-countup="{{ total_weight }}" data-decimals="2">{{ "%.2f"|format(total_weight) }}</span> <span class="stat-unit">g</span></div>
+    </div>
+</div>
+
+<div class="section-block">
+    <div class="section-header">
+        <h2 class="section-title tabular">Selected ({{ selected_items|length }})</h2>
+    </div>
+
+    {% if selected_items %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Image</th>
+                    <th>Design</th>
+                    <th class="num-col">Weight</th>
+                    <th class="num-col">Width</th>
+                    <th>Remark</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in selected_items %}
+                <tr data-searchable="{{ item.name }} {{ item.remark }}">
+                    <td>
+                        <img class="thumb-sm" loading="lazy" data-lightbox src="{{ url_for('serve_image', filename=item.image_filename) }}" alt="{{ item.name }}">
+                    </td>
+                    <td><strong>{{ item.name }}</strong></td>
+                    <td class="num-col">{{ "%.2f"|format(item.weight_grams) }} <span class="text-soft">g</span></td>
+                    <td class="num-col">{{ "%.2f"|format(item.width_mm) }} <span class="text-soft">mm</span></td>
+                    <td>
+                        <form method="post" action="{{ url_for('order_update_item', order_id=order.id, item_id=item.item_id) }}" class="remark-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="q" value="{{ filters.q }}">
+                            <input type="hidden" name="weight_min" value="{{ filters.weight_min }}">
+                            <input type="hidden" name="weight_max" value="{{ filters.weight_max }}">
+                            <input type="hidden" name="width_min" value="{{ filters.width_min }}">
+                            <input type="hidden" name="width_max" value="{{ filters.width_max }}">
+                            <div class="remark-wrap">
+                                <input type="text" name="remark" maxlength="500" value="{{ item.remark }}" data-remark-input aria-label="Remark for {{ item.name }}">
+                                <span class="remark-counter">{{ item.remark|length }} / 500</span>
+                            </div>
+                            <button type="submit" class="btn btn-secondary btn-sm">Save</button>
+                        </form>
+                    </td>
+                    <td>
+                        <div class="actions-row">
+                            <a href="{{ url_for('order_item_stl', order_id=order.id, item_id=item.item_id) }}" class="btn btn-secondary btn-sm">
+                                <svg class="icon icon-sm"><use href="#i-download"/></svg> Download STL
+                            </a>
+                            <form method="post" action="{{ url_for('order_remove_item', order_id=order.id, item_id=item.item_id) }}" style="margin:0;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="q" value="{{ filters.q }}">
+                                <input type="hidden" name="weight_min" value="{{ filters.weight_min }}">
+                                <input type="hidden" name="weight_max" value="{{ filters.weight_max }}">
+                                <input type="hidden" name="width_min" value="{{ filters.width_min }}">
+                                <input type="hidden" name="width_max" value="{{ filters.width_max }}">
+                                <button type="submit" class="icon-btn danger" aria-label="Remove {{ item.name }}">
+                                    <svg class="icon icon-sm"><use href="#i-trash"/></svg>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <svg width="64" height="64" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+            <path d="M22 18h28l10 14-24 24-24-24z" stroke="#1F1B16" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M12 32h48M36 56 26 32l10-14 10 14z" stroke="currentColor" stroke-width="1.4"/>
+        </svg>
+        <h3 class="empty-title">No designs selected yet.</h3>
+        <p class="empty-desc">Use the picker below to add pieces to this order.</p>
+    </div>
+    {% endif %}
+</div>
+
+<div class="gold-divider"><span class="gold-divider-diamond"></span></div>
+
+<div class="section-block">
+    <div class="section-header">
+        <h2 class="section-title">Add designs</h2>
+    </div>
+
+    <button type="button" class="btn btn-secondary btn-sm filter-sheet-btn" data-filter-toggle="orderFilterPanel" aria-expanded="false">
+        <svg class="icon icon-sm"><use href="#i-filter"/></svg> Filters
+    </button>
+
+    <div class="filter-panel" id="orderFilterPanel">
+        <form method="get" action="{{ url_for('order_detail', order_id=order.id) }}" class="filter-bar">
+            <div class="form-group">
+                <label for="q">Search name</label>
+                <div class="input-wrap">
+                    <input type="text" id="q" name="q" value="{{ filters.q }}">
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="weight_min">Weight min</label>
+                <div class="input-wrap">
+                    <input type="number" step="any" id="weight_min" name="weight_min" value="{{ filters.weight_min }}" class="has-unit">
+                    <span class="input-unit">g</span>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="weight_max">Weight max</label>
+                <div class="input-wrap">
+                    <input type="number" step="any" id="weight_max" name="weight_max" value="{{ filters.weight_max }}" class="has-unit">
+                    <span class="input-unit">g</span>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="width_min">Width min</label>
+                <div class="input-wrap">
+                    <input type="number" step="any" id="width_min" name="width_min" value="{{ filters.width_min }}" class="has-unit">
+                    <span class="input-unit">mm</span>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="width_max">Width max</label>
+                <div class="input-wrap">
+                    <input type="number" step="any" id="width_max" name="width_max" value="{{ filters.width_max }}" class="has-unit">
+                    <span class="input-unit">mm</span>
+                </div>
+            </div>
+            <div class="actions-row">
+                <button type="submit" class="btn btn-secondary">Apply</button>
+                <a href="{{ url_for('order_detail', order_id=order.id) }}" class="btn btn-ghost">Clear</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="filter-meta">
+        <div class="filter-chips">
+            {% if filters.q %}
+            <a class="chip" href="{{ url_for('order_detail', order_id=order.id, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}">Name: {{ filters.q }} &times;</a>
+            {% endif %}
+            {% if filters.weight_min or filters.weight_max %}
+            <a class="chip tabular" href="{{ url_for('order_detail', order_id=order.id, q=filters.q, width_min=filters.width_min, width_max=filters.width_max) }}">Weight {{ filters.weight_min or '0' }}&ndash;{{ filters.weight_max or 'any' }} g &times;</a>
+            {% endif %}
+            {% if filters.width_min or filters.width_max %}
+            <a class="chip tabular" href="{{ url_for('order_detail', order_id=order.id, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max) }}">Width {{ filters.width_min or '0' }}&ndash;{{ filters.width_max or 'any' }} mm &times;</a>
+            {% endif %}
+            <span class="result-count tabular">Showing {{ designs|length }} design{{ "" if designs|length == 1 else "s" }}</span>
+        </div>
+    </div>
+
+    {% if designs %}
+    <div class="design-grid">
+        {% for d in designs %}
+        {% set is_selected = d.id in selected_design_ids %}
+        <div class="design-tile {% if is_selected %}is-selected{% endif %}" data-searchable="{{ d.name }} {{ d.weight_grams }} {{ d.width_mm }}">
+            <div class="tile-media">
+                {% if is_selected %}
+                <span class="added-chip">Added &#10003;</span>
+                {% endif %}
+                <img loading="lazy" data-lightbox src="{{ url_for('serve_image', filename=d.image_filename) }}" alt="{{ d.name }}">
+            </div>
+            <div class="tile-body">
+                <h3 class="tile-name">{{ d.name }}</h3>
+                <div class="tile-specs">
+                    <span class="spec-item"><svg class="icon icon-sm"><use href="#i-scale"/></svg> <span class="num">{{ "%.2f"|format(d.weight_grams) }}</span> <span class="unit">g</span></span>
+                    <span class="spec-item"><svg class="icon icon-sm"><use href="#i-ruler"/></svg> <span class="num">{{ "%.2f"|format(d.width_mm) }}</span> <span class="unit">mm</span></span>
+                </div>
+                <form method="post" action="{{ url_for('order_add_item', order_id=order.id) }}" style="margin-top:auto; padding-top:8px;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="design_id" value="{{ d.id }}">
+                    <input type="hidden" name="q" value="{{ filters.q }}">
+                    <input type="hidden" name="weight_min" value="{{ filters.weight_min }}">
+                    <input type="hidden" name="weight_max" value="{{ filters.weight_max }}">
+                    <input type="hidden" name="width_min" value="{{ filters.width_min }}">
+                    <input type="hidden" name="width_max" value="{{ filters.width_max }}">
+                    <div class="remark-wrap" style="margin-bottom:8px;">
+                        <input type="text" name="remark" maxlength="500" data-remark-input placeholder="Optional remark" aria-label="Remark for {{ d.name }}">
+                        <span class="remark-counter">0 / 500</span>
+                    </div>
+                    <button type="submit" class="btn btn-secondary btn-sm" style="width:100%;">
+                        {{ "Add another" if is_selected else "Add to order" }}
+                    </button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <h3 class="empty-title">No designs match these filters.</h3>
+        <p class="empty-desc">Try clearing or widening your filter values.</p>
+        <a href="{{ url_for('order_detail', order_id=order.id) }}" class="btn btn-secondary">Clear filters</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

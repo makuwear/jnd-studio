@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% block title %}Designs - {{ business_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<span>Catalog</span> <span>/</span> <strong>Designs</strong>
+{% endblock %}
+
+{% block page_tip %}Tip: press n to add a design{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <p class="eyebrow">Catalog</p>
+        <h1 class="page-title">Designs</h1>
+        <p class="page-subtitle tabular">{{ designs|length }} design{{ "" if designs|length == 1 else "s" }} in your catalog</p>
+    </div>
+    <div class="actions-row">
+        <a href="{{ url_for('design_bulk_upload') }}" class="btn btn-secondary">
+            <svg class="icon"><use href="#i-upload"/></svg> Bulk upload
+        </a>
+        <a href="{{ url_for('design_new') }}" class="btn btn-primary" data-shortcut-new>
+            <svg class="icon"><use href="#i-plus"/></svg> Add design
+        </a>
+    </div>
+</div>
+
+{% if designs %}
+{% set lightest = (designs|min(attribute='weight_grams')).weight_grams %}
+{% set heaviest = (designs|max(attribute='weight_grams')).weight_grams %}
+{% set avg_width = (designs|sum(attribute='width_mm')) / (designs|length) %}
+<div class="stats-strip">
+    <div class="stat-tile">
+        <div class="stat-label">Total pieces</div>
+        <div class="stat-value" data-countup="{{ designs|length }}" data-decimals="0">{{ designs|length }}</div>
+    </div>
+    <div class="stat-tile">
+        <div class="stat-label">Lightest</div>
+        <div class="stat-value"><span data-countup="{{ lightest }}" data-decimals="2">{{ "%.2f"|format(lightest) }}</span> <span class="stat-unit">g</span></div>
+    </div>
+    <div class="stat-tile">
+        <div class="stat-label">Heaviest</div>
+        <div class="stat-value"><span data-countup="{{ heaviest }}" data-decimals="2">{{ "%.2f"|format(heaviest) }}</span> <span class="stat-unit">g</span></div>
+    </div>
+    <div class="stat-tile">
+        <div class="stat-label">Average width</div>
+        <div class="stat-value"><span data-countup="{{ avg_width }}" data-decimals="2">{{ "%.2f"|format(avg_width) }}</span> <span class="stat-unit">mm</span></div>
+    </div>
+</div>
+{% endif %}
+
+<button type="button" class="btn btn-secondary btn-sm filter-sheet-btn" data-filter-toggle="designsFilterPanel" aria-expanded="false">
+    <svg class="icon icon-sm"><use href="#i-filter"/></svg> Filters
+</button>
+
+<div class="filter-panel" id="designsFilterPanel">
+    <form method="get" action="{{ url_for('designs_list') }}" class="filter-bar">
+        <div class="form-group">
+            <label for="q">Search name</label>
+            <div class="input-wrap">
+                <input type="text" id="q" name="q" value="{{ filters.q }}">
+            </div>
+        </div>
+        <div class="form-group">
+            <label for="weight_min">Weight min</label>
+            <div class="input-wrap">
+                <input type="number" step="any" id="weight_min" name="weight_min" value="{{ filters.weight_min }}" class="has-unit">
+                <span class="input-unit">g</span>
+            </div>
+        </div>
+        <div class="form-group">
+            <label for="weight_max">Weight max</label>
+            <div class="input-wrap">
+                <input type="number" step="any" id="weight_max" name="weight_max" value="{{ filters.weight_max }}" class="has-unit">
+                <span class="input-unit">g</span>
+            </div>
+        </div>
+        <div class="form-group">
+            <label for="width_min">Width min</label>
+            <div class="input-wrap">
+                <input type="number" step="any" id="width_min" name="width_min" value="{{ filters.width_min }}" class="has-unit">
+                <span class="input-unit">mm</span>
+            </div>
+        </div>
+        <div class="form-group">
+            <label for="width_max">Width max</label>
+            <div class="input-wrap">
+                <input type="number" step="any" id="width_max" name="width_max" value="{{ filters.width_max }}" class="has-unit">
+                <span class="input-unit">mm</span>
+            </div>
+        </div>
+        <div class="actions-row">
+            <button type="submit" class="btn btn-secondary">Apply</button>
+            <a href="{{ url_for('designs_list') }}" class="btn btn-ghost">Clear</a>
+        </div>
+    </form>
+</div>
+
+<div class="filter-meta">
+    <div class="filter-chips">
+        {% if filters.q %}
+        <a class="chip" href="{{ url_for('designs_list', weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}">Name: {{ filters.q }} &times;</a>
+        {% endif %}
+        {% if filters.weight_min or filters.weight_max %}
+        <a class="chip tabular" href="{{ url_for('designs_list', q=filters.q, width_min=filters.width_min, width_max=filters.width_max) }}">Weight {{ filters.weight_min or '0' }}&ndash;{{ filters.weight_max or 'any' }} g &times;</a>
+        {% endif %}
+        {% if filters.width_min or filters.width_max %}
+        <a class="chip tabular" href="{{ url_for('designs_list', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max) }}">Width {{ filters.width_min or '0' }}&ndash;{{ filters.width_max or 'any' }} mm &times;</a>
+        {% endif %}
+        <span class="result-count tabular">Showing {{ designs|length }} design{{ "" if designs|length == 1 else "s" }}</span>
+    </div>
+
+    {% if designs %}
+    <div class="segmented" role="group" aria-label="View mode">
+        <button type="button" class="active" data-view-btn="grid"><svg class="icon icon-sm"><use href="#i-grid"/></svg> Grid</button>
+        <button type="button" data-view-btn="list"><svg class="icon icon-sm"><use href="#i-list"/></svg> List</button>
+    </div>
+    {% endif %}
+</div>
+
+{% if designs %}
+<div class="design-grid" id="designsGridView">
+    {% for d in designs %}
+    <div class="design-tile" data-searchable="{{ d.name }} {{ d.weight_grams }} {{ d.width_mm }}">
+        <div class="tile-media">
+            <img loading="lazy" data-lightbox src="{{ url_for('serve_image', filename=d.image_filename) }}" alt="{{ d.name }}">
+            <div class="tile-corner-actions">
+                <a href="{{ url_for('design_edit', design_id=d.id) }}" class="icon-btn" aria-label="Edit {{ d.name }}">
+                    <svg class="icon icon-sm"><use href="#i-edit"/></svg>
+                </a>
+                <form method="post" action="{{ url_for('design_delete', design_id=d.id) }}"
+                      data-confirm-title="Delete design '{{ d.name|e }}'?"
+                      data-confirm-body="Its image and STL file will be removed. This can't be undone."
+                      onsubmit="return this.dataset.confirmed ? true : confirm('Delete design \'{{ d.name|e }}\'?');" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="icon-btn danger" aria-label="Delete {{ d.name }}">
+                        <svg class="icon icon-sm"><use href="#i-trash"/></svg>
+                    </button>
+                </form>
+            </div>
+        </div>
+        <div class="tile-body">
+            <h2 class="tile-name">{{ d.name }}</h2>
+            <div class="tile-specs">
+                <span class="spec-item"><svg class="icon icon-sm"><use href="#i-scale"/></svg> <span class="num">{{ "%.2f"|format(d.weight_grams) }}</span> <span class="unit">g</span></span>
+                <span class="spec-item"><svg class="icon icon-sm"><use href="#i-ruler"/></svg> <span class="num">{{ "%.2f"|format(d.width_mm) }}</span> <span class="unit">mm</span></span>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="table-wrap is-hidden" id="designsListView">
+    <table>
+        <thead>
+            <tr>
+                <th>Image</th>
+                <th>Name</th>
+                <th class="num-col">Weight</th>
+                <th class="num-col">Width</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for d in designs %}
+            <tr data-searchable="{{ d.name }} {{ d.weight_grams }} {{ d.width_mm }}">
+                <td><img class="thumb-sm" loading="lazy" data-lightbox src="{{ url_for('serve_image', filename=d.image_filename) }}" alt="{{ d.name }}"></td>
+                <td><strong>{{ d.name }}</strong></td>
+                <td class="num-col">{{ "%.2f"|format(d.weight_grams) }} <span class="text-soft">g</span></td>
+                <td class="num-col">{{ "%.2f"|format(d.width_mm) }} <span class="text-soft">mm</span></td>
+                <td>
+                    <div class="actions-row">
+                        <a href="{{ url_for('design_edit', design_id=d.id) }}" class="btn btn-secondary btn-sm">Edit</a>
+                        <form method="post" action="{{ url_for('design_delete', design_id=d.id) }}"
+                              data-confirm-title="Delete design '{{ d.name|e }}'?"
+                              data-confirm-body="Its image and STL file will be removed. This can't be undone."
+                              onsubmit="return this.dataset.confirmed ? true : confirm('Delete design \'{{ d.name|e }}\'?');" style="margin:0;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<a href="{{ url_for('design_new') }}" class="btn btn-primary fab-primary" aria-label="Add design">
+    <svg class="icon"><use href="#i-plus"/></svg> Add design
+</a>
+{% else %}
+<div class="empty-state">
+    <svg width="72" height="72" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+        <ellipse cx="36" cy="54" rx="22" ry="6" stroke="currentColor" stroke-width="1.5"/>
+        <circle cx="36" cy="34" r="14" stroke="#1F1B16" stroke-width="1.5"/>
+        <path d="M29 18h14l4 6-11 9-11-9z" fill="#FFFFFF" stroke="currentColor" stroke-width="1.5"/>
+    </svg>
+    {% if filters.q or filters.weight_min or filters.weight_max or filters.width_min or filters.width_max %}
+    <h2 class="empty-title">No designs match these filters.</h2>
+    <p class="empty-desc">Try widening the weight or width range.</p>
+    <a href="{{ url_for('designs_list') }}" class="btn btn-secondary">Clear filters</a>
+    {% else %}
+    <h2 class="empty-title">Your catalog is waiting for its first piece.</h2>
+    <p class="empty-desc">Upload a design image and CAD file to get started.</p>
+    <a href="{{ url_for('design_new') }}" class="btn btn-primary">Add design</a>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

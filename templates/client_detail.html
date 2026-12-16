@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}{{ client.name }} - {{ business_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<a href="{{ url_for('clients_list') }}">Clients</a> <span>/</span> <strong>{{ client.name }}</strong>
+{% endblock %}
+
+{% block page_tip %}Tip: create a new order to pick designs for {{ client.name }}{% endblock %}
+
+{% block content %}
+{% set parts = client.name.split() %}
+{% set initials = (parts[0][:1] ~ (parts[1][:1] if parts|length > 1 else ''))|upper %}
+
+<div class="page-header">
+    <div class="client-cell">
+        <span class="avatar-circle avatar-lg" aria-hidden="true">{{ initials }}</span>
+        <div>
+            <p class="eyebrow">Client</p>
+            <h1 class="page-title">{{ client.name }}</h1>
+            <p class="page-subtitle tabular">
+                Phone: {{ client.phone or "—" }}{% if client.notes %} &middot; {{ client.notes }}{% endif %}
+            </p>
+        </div>
+    </div>
+    <div class="actions-row">
+        <form method="post" action="{{ url_for('order_create', client_id=client.id) }}" style="margin:0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-primary">
+                <svg class="icon"><use href="#i-plus"/></svg> New order
+            </button>
+        </form>
+    </div>
+</div>
+
+{% if orders %}
+{% set total_pieces = orders|sum(attribute='item_count') %}
+<div class="stats-strip">
+    <div class="stat-tile">
+        <div class="stat-label">Orders</div>
+        <div class="stat-value" data-countup="{{ orders|length }}" data-decimals="0">{{ orders|length }}</div>
+    </div>
+    <div class="stat-tile">
+        <div class="stat-label">Selected pieces</div>
+        <div class="stat-value" data-countup="{{ total_pieces }}" data-decimals="0">{{ total_pieces }}</div>
+    </div>
+</div>
+
+<div class="section-block">
+    <div class="section-header">
+        <h2 class="section-title">Orders</h2>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Order</th>
+                    <th>Date</th>
+                    <th class="num-col">Designs</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for o in orders %}
+                <tr data-href="{{ url_for('order_detail', order_id=o.id) }}" data-searchable="{{ o.order_number }} {{ o.created_at[:10] }}">
+                    <td class="tabular"><a href="{{ url_for('order_detail', order_id=o.id) }}"><strong>{{ o.order_number }}</strong></a></td>
+                    <td class="tabular text-soft" data-date="{{ o.created_at[:10] }}">{{ o.created_at[:10] }}</td>
+                    <td class="num-col">{{ o.item_count }}</td>
+                    <td>
+                        <div class="actions-row">
+                            <a href="{{ url_for('order_detail', order_id=o.id) }}" class="btn btn-secondary btn-sm">Open</a>
+                            <a href="{{ url_for('order_pdf', order_id=o.id) }}" class="btn btn-secondary btn-sm">
+                                <svg class="icon icon-sm"><use href="#i-download"/></svg> Download PDF
+                            </a>
+                            <form method="post" action="{{ url_for('order_delete', order_id=o.id) }}"
+                                  data-confirm-title="Delete order '{{ o.order_number }}'?"
+                                  data-confirm-body="All design selections in this order will be removed."
+                                  onsubmit="return this.dataset.confirmed ? true : confirm('Delete order \'{{ o.order_number }}\'?');" style="margin:0;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="empty-state">
+    <svg width="72" height="72" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+        <path d="M54 24 36 14 18 24v24l18 10 18-10z" stroke="#1F1B16" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M18 24l18 10 18-10M36 34v24" stroke="currentColor" stroke-width="1.5"/>
+    </svg>
+    <h2 class="empty-title">No orders yet for {{ client.name }}.</h2>
+    <p class="empty-desc">Start an order to select designs and export a client PDF.</p>
+    <form method="post" action="{{ url_for('order_create', client_id=client.id) }}" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-primary">New order</button>
+    </form>
+</div>
+{% endif %}
+{% endblock %}
