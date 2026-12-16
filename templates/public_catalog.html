@@ -8,18 +8,16 @@
         <h1 class="page-title">{{ business_name }}</h1>
         <p class="page-subtitle tabular">{{ designs|length }} design{{ "" if designs|length == 1 else "s" }}</p>
     </div>
-    <a href="{{ url_for('cart_view') }}" class="btn btn-go">Cart ({{ cart_count }})</a>
+    <button type="button" class="btn btn-secondary btn-sm filter-sheet-btn" data-filter-toggle="pubFilterPanel" aria-expanded="false">
+        <svg class="icon icon-sm"><use href="#i-filter"/></svg> Filters
+    </button>
 </div>
-
-<button type="button" class="btn btn-secondary btn-sm filter-sheet-btn" data-filter-toggle="pubFilterPanel" aria-expanded="false">
-    <svg class="icon icon-sm"><use href="#i-filter"/></svg> Filters
-</button>
 
 <div class="filter-panel" id="pubFilterPanel">
     <form method="get" action="{{ url_for('public_catalog') }}" class="filter-bar">
         <div class="form-group">
-            <label for="q">Name</label>
-            <input type="text" id="q" name="q" value="{{ filters.q }}">
+            <label for="q">Search name</label>
+            <input type="text" id="q" name="q" value="{{ filters.q }}" placeholder="Design name or code">
         </div>
         <div class="form-group">
             <label for="weight_min">Weight min (g)</label>
@@ -38,8 +36,8 @@
             <input type="number" step="any" id="width_max" name="width_max" value="{{ filters.width_max }}">
         </div>
         <div class="actions-row">
-            <button type="submit" class="btn btn-secondary">Apply</button>
-            <a href="{{ url_for('public_catalog') }}" class="btn btn-ghost">Clear</a>
+            <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+            <a href="{{ url_for('public_catalog') }}" class="btn btn-secondary btn-sm">Clear</a>
         </div>
     </form>
 </div>

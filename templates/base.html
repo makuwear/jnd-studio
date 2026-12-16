@@ -39,7 +39,7 @@
         <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 7h4l2-2h4l2 2h4v12H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
     </svg>
 
-    {% if is_authenticated and current_role == 'admin' %}
+    {% if is_authenticated and current_role == 'admin' and request.endpoint not in ['public_catalog', 'public_design_detail', 'cart_view', 'public_checkout', 'search_by_image', 'public_scan', 'order_confirmed'] %}
     <header class="mobile-topbar">
         <a class="mobile-brand" href="{{ url_for('designs_list') }}">
             <span class="monogram"><span class="monogram-inner">{{ business_name[:1]|upper }}</span></span>
@@ -138,7 +138,7 @@
                         <input type="search" id="globalSearchInput" placeholder="Quick filter on page" aria-label="Quick search">
                         <span class="kbd-hint">/</span>
                     </div>
-                    <button type="button" class="btn btn-ghost btn-sm" id="shortcutsBtn" aria-label="Keyboard shortcuts">?</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="shortcutsBtn" aria-label="Keyboard shortcuts" style="width:32px; padding:0;">?</button>
                 </div>
             </div>
 
@@ -177,39 +177,49 @@
 
     {% else %}
     <!-- Public Client Catalog Layout -->
-    <header class="public-header">
-        <a class="mobile-brand" href="{{ url_for('public_catalog') }}">
-            <span class="monogram"><span class="monogram-inner">{{ business_name[:1]|upper }}</span></span>
-            <span>{{ business_name }}</span>
-        </a>
-        <nav class="public-nav" aria-label="Store navigation">
-            <a href="{{ url_for('public_catalog') }}" class="btn btn-secondary btn-sm">
-                <svg class="icon icon-sm"><use href="#i-gem"/></svg> Designs
-            </a>
-            <a href="{{ url_for('search_by_image') }}" class="btn btn-secondary btn-sm">
-                <svg class="icon icon-sm"><use href="#i-camera"/></svg> Find Image
-            </a>
-            <a href="{{ url_for('public_scan') }}" class="btn btn-secondary btn-sm">
-                <svg class="icon icon-sm"><use href="#i-qr"/></svg> Scan
-            </a>
-            <a href="{{ url_for('cart_view') }}" class="btn btn-primary btn-sm">
-                <svg class="icon icon-sm"><use href="#i-cart"/></svg> Cart ({{ cart_count }})
-            </a>
-        </nav>
-    </header>
-    <main class="main-area">
-        <div class="main-inner">
-            {% block public_content %}{% endblock %}
-        </div>
-    </main>
-    <footer class="site-footer">
-        <span>{{ business_name }} &middot; 2026</span>
-        <div class="actions-row">
-            <a href="{{ url_for('uploader_login') }}">Staff Upload</a>
-            <span>&middot;</span>
-            <a href="{{ url_for('login') }}">Admin</a>
-        </div>
-    </footer>
+    <div class="public-shell">
+        <header class="public-header">
+            <div class="public-header-inner">
+                <a class="mobile-brand" href="{{ url_for('public_catalog') }}">
+                    <span class="monogram"><span class="monogram-inner">{{ business_name[:1]|upper }}</span></span>
+                    <span>{{ business_name }}</span>
+                </a>
+                <nav class="public-nav" aria-label="Store navigation">
+                    <a href="{{ url_for('public_catalog') }}" class="btn btn-secondary btn-sm {% if request.endpoint == 'public_catalog' %}is-active-nav{% endif %}">
+                        <svg class="icon icon-sm"><use href="#i-gem"/></svg> Designs
+                    </a>
+                    <a href="{{ url_for('search_by_image') }}" class="btn btn-secondary btn-sm {% if request.endpoint == 'search_by_image' %}is-active-nav{% endif %}">
+                        <svg class="icon icon-sm"><use href="#i-camera"/></svg> Find Image
+                    </a>
+                    <a href="{{ url_for('public_scan') }}" class="btn btn-secondary btn-sm {% if request.endpoint == 'public_scan' %}is-active-nav{% endif %}">
+                        <svg class="icon icon-sm"><use href="#i-qr"/></svg> Scan
+                    </a>
+                    <a href="{{ url_for('cart_view') }}" class="btn btn-primary btn-sm public-cart-btn">
+                        <svg class="icon icon-sm"><use href="#i-cart"/></svg> Cart ({{ cart_count }})
+                    </a>
+                </nav>
+            </div>
+        </header>
+        <main class="main-area">
+            <div class="main-inner">
+                {% block public_content %}{% endblock %}
+            </div>
+        </main>
+        <footer class="site-footer">
+            <div class="public-footer-inner">
+                <span>{{ business_name }} &middot; 2026</span>
+                <div class="actions-row">
+                    {% if is_authenticated and current_role == 'admin' %}
+                    <a href="{{ url_for('designs_list') }}">Back to Admin</a>
+                    <span>&middot;</span>
+                    {% endif %}
+                    <a href="{{ url_for('uploader_login') }}">Staff Upload</a>
+                    <span>&middot;</span>
+                    <a href="{{ url_for('login') }}">Admin</a>
+                </div>
+            </div>
+        </footer>
+    </div>
     {% endif %}
 
     <!-- Flash Toasts -->
