@@ -45,32 +45,32 @@
    1. Tokens
    ========================================================================== */
 :root {
-    --ivory: #F6FAF7;
+    --ivory: #F8FCF9;
     --paper: #FFFFFF;
-    --cream: #EEF5F0;
-    --ink: #16231C;
-    --ink-soft: #576B60;
-    --line: #DDE8E0;
-    --line-strong: #C5D7CA;
+    --cream: #EAF7EF;
+    --ink: #13221B;
+    --ink-soft: #546E61;
+    --line: #D8EDE0;
+    --line-strong: #B8DCC7;
 
-    --gold: #2F7D57;
-    --gold-deep: #236143;
-    --gold-tint: #E6F4EC;
+    --gold: #22A06B;
+    --gold-deep: #17784F;
+    --gold-tint: #DFF5E8;
 
-    --pastel-rose: #FCE8EC;
-    --pastel-peach: #FDF0E4;
-    --pastel-butter: #FBF6DC;
-    --pastel-mint: #E6F4EC;
-    --pastel-sky: #E8F2FC;
-    --pastel-lavender: #F0ECFA;
-    --pastel-spectrum: linear-gradient(90deg, #F6B8C6 0%, #F7CEAD 20%, #F2E29E 40%, #AEE0C4 60%, #ADD2F5 80%, #CBBDF2 100%);
+    --pastel-rose: #FFE4EC;
+    --pastel-peach: #FFECDC;
+    --pastel-butter: #FFF6D6;
+    --pastel-mint: #DFF5E8;
+    --pastel-sky: #E0F0FF;
+    --pastel-lavender: #EFE8FF;
+    --pastel-spectrum: linear-gradient(90deg, #FF9EBB 0%, #FFB88C 20%, #FFE07D 40%, #7CE0B0 60%, #8AC8FF 80%, #C2A8FF 100%);
 
-    --emerald: #2F7D57;
-    --emerald-tint: #E6F4EC;
-    --ruby: #B84242;
-    --ruby-tint: #FDF2F2;
-    --sapphire: #366494;
-    --sapphire-tint: #EDF4FC;
+    --emerald: #22A06B;
+    --emerald-tint: #DFF5E8;
+    --ruby: #C94040;
+    --ruby-tint: #FDECEC;
+    --sapphire: #2F6DB3;
+    --sapphire-tint: #E8F2FC;
 
     --font-display: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -96,8 +96,8 @@
     --r-tile: 10px;
     --r-pill: 999px;
 
-    --shadow-hover: 0 1px 2px rgba(31, 27, 22, 0.06), 0 8px 24px rgba(31, 27, 22, 0.08);
-    --shadow-float: 0 4px 16px rgba(31, 27, 22, 0.12), 0 12px 32px rgba(31, 27, 22, 0.10);
+    --shadow-hover: 0 1px 2px rgba(19, 34, 27, 0.05), 0 8px 24px rgba(19, 34, 27, 0.08);
+    --shadow-float: 0 4px 16px rgba(19, 34, 27, 0.10), 0 12px 32px rgba(19, 34, 27, 0.08);
 
     --sidebar-w: 248px;
     --sidebar-rail: 68px;
@@ -524,7 +524,7 @@ body.sidebar-collapsed .nav-item {
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(31, 27, 22, 0.45);
+    background: rgba(19, 34, 27, 0.42);
     z-index: 60;
 }
 
@@ -945,11 +945,11 @@ body.sidebar-collapsed .nav-item {
     border-radius: var(--r-pill);
     background: var(--gold-tint);
     color: var(--gold-deep);
-    border: 1px solid #DFCFAF;
+    border: 1px solid #B8DCC7;
 }
 
 .chip:hover {
-    background: #EADCC0;
+    background: #CBEAD7;
     text-decoration: none;
 }
 
@@ -985,7 +985,7 @@ body.sidebar-collapsed .nav-item {
 .segmented button.active {
     background: var(--paper);
     color: var(--ink);
-    box-shadow: 0 1px 2px rgba(31, 27, 22, 0.08);
+    box-shadow: 0 1px 2px rgba(19, 34, 27, 0.08);
 }
 
 /* Design Grid (Cushion Tiles: 2 col mobile, 3 col tablet, 4 col desktop) */
@@ -1157,8 +1157,8 @@ body.sidebar-collapsed .nav-item {
 }
 
 @keyframes goldPulse {
-    0% { box-shadow: 0 0 0 0 rgba(168, 130, 60, 0.45); }
-    100% { box-shadow: 0 0 0 10px rgba(168, 130, 60, 0); }
+    0% { box-shadow: 0 0 0 0 rgba(34, 160, 107, 0.45); }
+    100% { box-shadow: 0 0 0 10px rgba(34, 160, 107, 0); }
 }
 
 .tile-media {
@@ -1504,7 +1504,7 @@ tbody tr:last-child td {
     position: fixed;
     inset: 0;
     z-index: 100;
-    background: rgba(31, 27, 22, 0.52);
+    background: rgba(19, 34, 27, 0.52);
     align-items: center;
     justify-content: center;
     padding: var(--s-4);
