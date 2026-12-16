@@ -936,7 +936,9 @@ def create_app(test_config: dict | None = None) -> Flask:
         if data is None:
             abort(404)
         mime = "image/webp" if safe.endswith(".webp") else "image/jpeg"
-        return send_file(io.BytesIO(data), mimetype=mime)
+        resp = send_file(io.BytesIO(data), mimetype=mime, max_age=86400)
+        resp.headers["Cache-Control"] = "public, max-age=86400"
+        return resp
 
     @app.route("/")
     def public_catalog():
@@ -1197,7 +1199,9 @@ def create_app(test_config: dict | None = None) -> Flask:
         if data is None:
             abort(404)
         mime = "image/webp" if safe.endswith(".webp") else ("image/png" if safe.endswith(".png") else "image/jpeg")
-        return send_file(io.BytesIO(data), mimetype=mime)
+        resp = send_file(io.BytesIO(data), mimetype=mime, max_age=86400)
+        resp.headers["Cache-Control"] = "private, max-age=86400"
+        return resp
 
     # ------------------------------------------------------------------
     # Admin Dashboard, Backups, Trash, Uploaders, Security, Audit Logs, Tags
@@ -2213,9 +2217,9 @@ def create_app(test_config: dict | None = None) -> Flask:
             flash("No designs in this order to download.", "error")
             return redirect(url_for("order_detail", order_id=order_id))
 
-        zip_buf = io.BytesIO()
+        zip_buf = tempfile.SpooledTemporaryFile(max_size=16 * 1024 * 1024)
         used_names: set[str] = set()
-        with zipfile.ZipFile(zip_buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        with zipfile.ZipFile(zip_buf, "w", compression=zipfile.ZIP_STORED) as zf:
             for row in rows:
                 src_bytes = _read_media_bytes("stl", row["stl_filename"])
                 if src_bytes is None:
@@ -2242,6 +2246,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                         counter += 1
                     used_names.add(candidate.lower())
                     zf.writestr(candidate, src_bytes)
+                src_bytes = None
 
         zip_buf.seek(0)
         zip_name = secure_filename(f"{order['order_number']}_stl.zip") or "order_stl.zip"

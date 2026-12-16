@@ -10,7 +10,7 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn --workers 2 --timeout 120 "app:create_app()"
+    startCommand: gunicorn --workers 1 --threads 4 --timeout 120 --max-requests 400 --max-requests-jitter 50 "app:create_app()"
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
