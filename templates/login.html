@@ -18,8 +18,8 @@
     <div class="login-pane">
         <div class="login-box">
             <div class="login-brand">
-                <span class="monogram"><span class="monogram-inner">{{ business_name[:1]|upper }}</span></span>
-                <h1 class="login-shop">{{ business_name }}</h1>
+                <span class="monogram"><span class="monogram-inner">{{ business_name.split()[0][:3]|upper }}</span></span>
+                <h1 class="login-shop">{{ business_name.split()[1:]|join(' ') or business_name }}</h1>
             </div>
             <p class="login-sub">Admin sign in</p>
             <form method="post" action="{{ url_for('login') }}" data-loading="Signing in…">

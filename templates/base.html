@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#2F7D57">
     <meta name="mobile-web-app-capable" content="yes">
     <link rel="manifest" href="/manifest.json">
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Ccircle cx='18' cy='18' r='16' fill='%23E6F4EC' stroke='%232F7D57' stroke-width='2'/%3E%3Ctext x='18' y='24' text-anchor='middle' font-family='Inter,sans-serif' font-size='17' font-weight='600' fill='%23236143'%3E{{ business_name[:1]|upper }}%3C/text%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Ccircle cx='18' cy='18' r='16' fill='%23E6F4EC' stroke='%232F7D57' stroke-width='2'/%3E%3Ctext x='18' y='22' text-anchor='middle' font-family='Inter,sans-serif' font-size='11' font-weight='700' fill='%23236143'%3E{{ business_name.split()[0][:3]|upper }}%3C/text%3E%3C/svg%3E">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
     <title>{% block title %}{{ business_name }}{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.min.css') }}">
@@ -42,8 +42,8 @@
     {% if is_authenticated and current_role == 'admin' and request.endpoint not in ['public_catalog', 'public_design_detail', 'cart_view', 'public_checkout', 'search_by_image', 'public_scan', 'order_confirmed'] %}
     <header class="mobile-topbar">
         <a class="mobile-brand" href="{{ url_for('designs_list') }}">
-            <span class="monogram"><span class="monogram-inner">{{ business_name[:1]|upper }}</span></span>
-            <span>{{ business_name }}</span>
+            <span class="monogram"><span class="monogram-inner">{{ business_name.split()[0][:3]|upper }}</span></span>
+            <span>{{ business_name.split()[1:]|join(' ') or business_name }}</span>
         </a>
         <button type="button" class="btn btn-secondary btn-sm" id="mobileMenuBtn" aria-expanded="false" aria-label="Open menu">
             <svg class="icon"><use href="#i-menu"/></svg> Menu
@@ -56,8 +56,8 @@
         <aside class="sidebar" id="sidebar">
             <div class="sidebar-top">
                 <a class="sidebar-brand" href="{{ url_for('designs_list') }}">
-                    <span class="monogram"><span class="monogram-inner">{{ business_name[:1]|upper }}</span></span>
-                    <span class="sidebar-brand-name">{{ business_name }}</span>
+                    <span class="monogram"><span class="monogram-inner">{{ business_name.split()[0][:3]|upper }}</span></span>
+                    <span class="sidebar-brand-name">{{ business_name.split()[1:]|join(' ') or business_name }}</span>
                 </a>
                 <button type="button" class="collapse-btn" id="sidebarCollapseBtn" aria-label="Toggle sidebar">
                     <svg class="icon icon-sm"><use href="#i-panel"/></svg>
@@ -158,8 +158,8 @@
     {% elif is_authenticated and current_role == 'uploader' %}
     <header class="public-header">
         <span class="mobile-brand">
-            <span class="monogram"><span class="monogram-inner">{{ business_name[:1]|upper }}</span></span>
-            <span>{{ business_name }} &middot; Uploader</span>
+            <span class="monogram"><span class="monogram-inner">{{ business_name.split()[0][:3]|upper }}</span></span>
+            <span>{{ business_name.split()[1:]|join(' ') or business_name }} &middot; Uploader</span>
         </span>
         <form method="post" action="{{ url_for('logout') }}" style="margin:0;">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -181,8 +181,8 @@
         <header class="public-header">
             <div class="public-header-inner">
                 <a class="mobile-brand" href="{{ url_for('public_catalog') }}">
-                    <span class="monogram"><span class="monogram-inner">{{ business_name[:1]|upper }}</span></span>
-                    <span>{{ business_name }}</span>
+                    <span class="monogram"><span class="monogram-inner">{{ business_name.split()[0][:3]|upper }}</span></span>
+                    <span>{{ business_name.split()[1:]|join(' ') or business_name }}</span>
                 </a>
                 <nav class="public-nav" aria-label="Store navigation">
                     <a href="{{ url_for('public_catalog') }}" class="btn btn-secondary btn-sm {% if request.endpoint == 'public_catalog' %}is-active-nav{% endif %}">
