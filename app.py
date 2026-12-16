@@ -1560,7 +1560,15 @@ def create_app(test_config: dict | None = None) -> Flask:
             return redirect(url_for("design_bulk_upload"))
         raw_folders, folder_docs = gdrive.walk_inbox()
         if not raw_folders:
-            flash("No design folders found in Google Drive 'JND Studio Cloud/Inbox'.", "error")
+            existing_count = get_db().execute(
+                "SELECT COUNT(*) AS c FROM designs WHERE deleted_at IS NULL"
+            ).fetchone()["c"]
+            flash(
+                f"Google Drive is already synced ({existing_count} design(s) in catalog). "
+                "To import new designs, place design folders inside 'JND Studio Cloud/Inbox' "
+                "or directly inside 'JND Studio Cloud' and click Sync again.",
+                "success",
+            )
             return redirect(url_for("design_bulk_upload"))
         folders = {
             fkey: [(e["name"], e["size"], lambda fid=e["id"]: gdrive.download_by_id(fid)) for e in entries]
