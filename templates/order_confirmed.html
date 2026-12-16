@@ -4,9 +4,9 @@
 {% block public_content %}
 <div class="panel" style="max-width:520px; margin:32px auto; text-align:center; padding:40px 24px;">
     <div style="width:72px; height:72px; border-radius:999px; background:var(--emerald); color:#fff; font-size:38px; display:inline-flex; align-items:center; justify-content:center; margin-bottom:16px;">✓</div>
-    <h1 class="page-title" style="margin-bottom:8px;">Order Confirmed! / ऑर्डर हो गया!</h1>
+    <h1 class="page-title" style="margin-bottom:8px;">Order Confirmed</h1>
     <p style="font-size:18px; margin:0 0 8px;" class="tabular">Order Number: <strong>{{ order_number }}</strong></p>
     <p class="text-soft" style="margin:0 0 24px;">Thank you, {{ client_name }}. We have received your order.</p>
-    <a href="{{ url_for('public_catalog') }}" class="btn btn-go" style="min-height:46px;">Browse More Designs / और डिज़ाइन देखें</a>
+    <a href="{{ url_for('public_catalog') }}" class="btn btn-go" style="min-height:46px;">Browse More Designs</a>
 </div>
 {% endblock %}

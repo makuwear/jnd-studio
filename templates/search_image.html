@@ -4,35 +4,78 @@
 {% block public_content %}
 <div class="page-header">
     <div>
-        <p class="eyebrow">Visual Search &middot; फोटो से खोजें</p>
-        <h1 class="page-title">📷 Search by Image</h1>
-        <p class="page-subtitle">Upload or snap a jewellery photo to find exact &amp; similar designs.</p>
+        <p class="eyebrow">Visual Search</p>
+        <h1 class="page-title">Find Image</h1>
+        <p class="page-subtitle">Choose a photo from your gallery or take a picture with your camera.</p>
     </div>
-    <a href="{{ url_for('public_catalog') }}" class="btn btn-secondary">← Back</a>
+    <a href="{{ url_for('public_catalog') }}" class="btn btn-secondary">Back</a>
 </div>
 
 <div class="panel form-panel" style="margin-bottom:24px;">
-    <form method="post" enctype="multipart/form-data" data-loading="Searching…">
+    <form method="post" enctype="multipart/form-data" data-loading="Searching…" id="findImageForm">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="form-group">
-            <label for="searchImg">Photo / फोटो</label>
-            <div class="file-drop">
-                <input type="file" id="searchImg" name="image" accept="image/*" capture="environment" required>
-                <div class="file-drop-preview"><svg class="icon"><use href="#i-camera"/></svg></div>
-                <div>
-                    <div class="file-drop-title">Tap to snap or choose photo</div>
-                    <div class="file-drop-meta">PNG, JPG, WEBP</div>
-                </div>
-                <span class="file-drop-change">Change</span>
+        <input type="file" id="searchImg" name="image" accept="image/*" required style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;">
+        <input type="file" id="galleryPicker" accept="image/*" style="display:none;">
+        <input type="file" id="cameraPicker" accept="image/*" capture="environment" style="display:none;">
+
+        <div class="actions-row" style="gap:12px; margin-bottom:16px;">
+            <button type="button" id="chooseGalleryBtn" class="btn btn-secondary" style="flex:1; min-height:46px;">
+                <svg class="icon icon-sm"><use href="#i-gem"/></svg> Choose from Gallery
+            </button>
+            <button type="button" id="takePhotoBtn" class="btn btn-secondary" style="flex:1; min-height:46px;">
+                <svg class="icon icon-sm"><use href="#i-camera"/></svg> Take Photo
+            </button>
+        </div>
+
+        <div id="chosenImgPreview" style="display:none; align-items:center; gap:12px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; margin-bottom:16px; background:var(--cream);">
+            <img id="chosenImgThumb" src="" alt="Selected preview" style="width:56px; height:56px; object-fit:contain; border-radius:6px; background:#fff;">
+            <div style="min-width:0; flex:1;">
+                <div id="chosenImgName" style="font-weight:500; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></div>
+                <div id="chosenImgSize" class="text-soft" style="font-size:12px;"></div>
             </div>
         </div>
-        <button type="submit" class="btn btn-go" style="width:100%; min-height:46px;">🔍 Find Designs / खोजें</button>
+
+        <button type="submit" class="btn btn-go" style="width:100%; min-height:46px;">Find Designs</button>
     </form>
 </div>
 
+<script>
+(function () {
+    var mainInput = document.getElementById("searchImg");
+    var galleryInput = document.getElementById("galleryPicker");
+    var cameraInput = document.getElementById("cameraPicker");
+    var galleryBtn = document.getElementById("chooseGalleryBtn");
+    var cameraBtn = document.getElementById("takePhotoBtn");
+    var preview = document.getElementById("chosenImgPreview");
+    var thumb = document.getElementById("chosenImgThumb");
+    var nameEl = document.getElementById("chosenImgName");
+    var sizeEl = document.getElementById("chosenImgSize");
+
+    function setFile(file) {
+        if (!file) return;
+        var dt = new DataTransfer();
+        dt.items.add(file);
+        mainInput.files = dt.files;
+        nameEl.textContent = file.name;
+        sizeEl.textContent = (file.size / 1024).toFixed(0) + " KB";
+        thumb.src = URL.createObjectURL(file);
+        preview.style.display = "flex";
+    }
+
+    if (galleryBtn && galleryInput) {
+        galleryBtn.addEventListener("click", function () { galleryInput.click(); });
+        galleryInput.addEventListener("change", function () { setFile(galleryInput.files[0]); });
+    }
+    if (cameraBtn && cameraInput) {
+        cameraBtn.addEventListener("click", function () { cameraInput.click(); });
+        cameraInput.addEventListener("change", function () { setFile(cameraInput.files[0]); });
+    }
+})();
+</script>
+
 {% if exact_matches %}
 <div class="section-block">
-    <div class="section-header"><h2 class="section-title">Exact Match / बिल्कुल मिलता डिज़ाइन</h2></div>
+    <div class="section-header"><h2 class="section-title">Exact Match</h2></div>
     <div class="design-grid">
         {% for m in exact_matches %}
         {% set d = m.design %}
@@ -45,7 +88,7 @@
             <div class="tile-body">
                 <a href="{{ url_for('public_design_detail', code=d.code) }}"><h3 class="tile-name">{{ d.name }}</h3></a>
                 <div class="tile-specs"><span class="spec-item"><span class="num">{{ "%.2f"|format(d.weight_grams) }}</span> g</span> <span class="spec-item"><span class="num">{{ "%.2f"|format(d.width_mm) }}</span> mm</span></div>
-                <form method="post" action="{{ url_for('cart_add') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="design_id" value="{{ d.id }}"><button type="submit" class="btn btn-go big-tile-btn">🛒 Add to Cart</button></form>
+                <form method="post" action="{{ url_for('cart_add') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="design_id" value="{{ d.id }}"><button type="submit" class="btn btn-go big-tile-btn">Add to Cart</button></form>
             </div>
         </div>
         {% endfor %}
@@ -55,7 +98,7 @@
 
 {% if similar_matches %}
 <div class="section-block">
-    <div class="section-header"><h2 class="section-title">Similar Designs / मिलते-जुलते डिज़ाइन</h2></div>
+    <div class="section-header"><h2 class="section-title">Similar Designs</h2></div>
     <div class="design-grid">
         {% for m in similar_matches %}
         {% set d = m.design %}
@@ -68,7 +111,7 @@
             <div class="tile-body">
                 <a href="{{ url_for('public_design_detail', code=d.code) }}"><h3 class="tile-name">{{ d.name }}</h3></a>
                 <div class="tile-specs"><span class="spec-item"><span class="num">{{ "%.2f"|format(d.weight_grams) }}</span> g</span> <span class="spec-item"><span class="num">{{ "%.2f"|format(d.width_mm) }}</span> mm</span></div>
-                <form method="post" action="{{ url_for('cart_add') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="design_id" value="{{ d.id }}"><button type="submit" class="btn btn-go big-tile-btn">🛒 Add to Cart</button></form>
+                <form method="post" action="{{ url_for('cart_add') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="design_id" value="{{ d.id }}"><button type="submit" class="btn btn-go big-tile-btn">Add to Cart</button></form>
             </div>
         </div>
         {% endfor %}

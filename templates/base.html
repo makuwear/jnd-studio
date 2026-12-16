@@ -176,26 +176,25 @@
     {% block unauth_content %}{% endblock %}
 
     {% else %}
-    <!-- Public Client Catalog Layout (Zero Login Required, Bilingual EN + HI) -->
+    <!-- Public Client Catalog Layout -->
     <header class="public-header">
         <a class="mobile-brand" href="{{ url_for('public_catalog') }}">
             <span class="monogram"><span class="monogram-inner">{{ business_name[:1]|upper }}</span></span>
             <span>{{ business_name }}</span>
         </a>
         <nav class="public-nav" aria-label="Store navigation">
-            <a href="{{ url_for('public_catalog') }}" class="btn btn-secondary btn-sm" data-voice="Browse jewellery designs">
-                <svg class="icon icon-sm"><use href="#i-gem"/></svg> Designs / डिज़ाइन
+            <a href="{{ url_for('public_catalog') }}" class="btn btn-secondary btn-sm">
+                <svg class="icon icon-sm"><use href="#i-gem"/></svg> Designs
             </a>
-            <a href="{{ url_for('search_by_image') }}" class="btn btn-secondary btn-sm" data-voice="Search by photo">
-                <svg class="icon icon-sm"><use href="#i-camera"/></svg> Photo Search / फोटो खोज
+            <a href="{{ url_for('search_by_image') }}" class="btn btn-secondary btn-sm">
+                <svg class="icon icon-sm"><use href="#i-camera"/></svg> Find Image
             </a>
-            <a href="{{ url_for('public_scan') }}" class="btn btn-secondary btn-sm" data-voice="Scan tag">
-                <svg class="icon icon-sm"><use href="#i-qr"/></svg> Scan / स्कैन
+            <a href="{{ url_for('public_scan') }}" class="btn btn-secondary btn-sm">
+                <svg class="icon icon-sm"><use href="#i-qr"/></svg> Scan
             </a>
-            <a href="{{ url_for('cart_view') }}" class="btn btn-primary btn-sm" data-voice="Open cart">
-                <svg class="icon icon-sm"><use href="#i-cart"/></svg> 🛒 Cart ({{ cart_count }})
+            <a href="{{ url_for('cart_view') }}" class="btn btn-primary btn-sm">
+                <svg class="icon icon-sm"><use href="#i-cart"/></svg> Cart ({{ cart_count }})
             </a>
-            <button type="button" class="btn btn-ghost btn-sm" id="voiceHintsBtn" aria-label="Toggle voice hints">🔇 Voice</button>
         </nav>
     </header>
     <main class="main-area">

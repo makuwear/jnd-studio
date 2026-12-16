@@ -12,18 +12,18 @@
                 <span class="monogram"><span class="monogram-inner">{{ business_name[:1]|upper }}</span></span>
                 <h1 class="login-shop">{{ business_name }}</h1>
             </div>
-            <p class="login-sub">Staff Uploader Sign in / स्टाफ लॉगिन</p>
+            <p class="login-sub">Staff Uploader Sign in</p>
             <form method="post" action="{{ url_for('uploader_login') }}" data-loading="Signing in…">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-group">
-                    <label for="username">Username / नाम</label>
+                    <label for="username">Username</label>
                     <input type="text" id="username" name="username" required autofocus>
                 </div>
                 <div class="form-group">
-                    <label for="password">Password / पासवर्ड</label>
+                    <label for="password">Password</label>
                     <input type="password" id="password" name="password" required>
                 </div>
-                <button type="submit" class="btn btn-go" style="width:100%; min-height:46px;">Sign in / लॉगिन करें</button>
+                <button type="submit" class="btn btn-go" style="width:100%; min-height:46px;">Sign in</button>
             </form>
         </div>
     </div>

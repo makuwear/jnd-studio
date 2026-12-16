@@ -4,17 +4,17 @@
 {% block public_content %}
 <div class="page-header">
     <div>
-        <p class="eyebrow">Tag Scanner &middot; स्कैन करें</p>
-        <h1 class="page-title">📷 Scan QR / Barcode</h1>
-        <p class="page-subtitle">Point your phone camera at a tag, or use a USB/Bluetooth scanner.</p>
+        <p class="eyebrow">Tag Scanner</p>
+        <h1 class="page-title">Scan QR / Barcode</h1>
+        <p class="page-subtitle">Point your camera at a tag, or use a USB/Bluetooth scanner.</p>
     </div>
-    <a href="{{ url_for('public_catalog') }}" class="btn btn-secondary">← Back</a>
+    <a href="{{ url_for('public_catalog') }}" class="btn btn-secondary">Back</a>
 </div>
 
 <div class="panel form-panel">
     <div style="margin-bottom:16px;">
         <video id="scanVideo" autoplay playsinline style="width:100%; border-radius:8px; background:#000; display:none;"></video>
-        <button type="button" id="startCamBtn" class="btn btn-go" style="width:100%; min-height:46px;">📷 Start Camera / कैमरा चालू करें</button>
+        <button type="button" id="startCamBtn" class="btn btn-go" style="width:100%; min-height:46px;">Start Camera</button>
         <p id="scanStatus" class="field-hint" style="margin-top:8px;"></p>
     </div>
 
