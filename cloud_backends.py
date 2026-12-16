@@ -196,12 +196,13 @@ class GDriveStorage:
             pass
 
     def walk_inbox(self) -> tuple[dict[str, list[dict]], dict[str, list[str]]]:
-        """Recursively list files inside JND Studio Cloud/Inbox."""
+        """Recursively list design folders inside JND Studio Cloud/Inbox (or any custom subfolder of JND Studio Cloud)."""
         inbox_id = self._folder_id("inbox")
+        root_id = self._folder_id("root")
         folders: dict[str, list[dict]] = {}
         folder_docs: dict[str, list[str]] = {}
 
-        def _walk(parent_id: str, prefix: str) -> None:
+        def _walk(parent_id: str, prefix: str, skip_system: bool = False) -> None:
             page_token = None
             while True:
                 res = (
@@ -219,9 +220,11 @@ class GDriveStorage:
                     name = item["name"]
                     if name.startswith(".") or name.lower() in {"thumbs.db", "desktop.ini"}:
                         continue
+                    if skip_system and name.lower() in {"images", "stl", "inbox"}:
+                        continue
                     if item["mimeType"] == "application/vnd.google-apps.folder":
                         sub_prefix = f"{prefix}/{name}" if prefix else name
-                        _walk(item["id"], sub_prefix)
+                        _walk(item["id"], sub_prefix, False)
                     elif prefix:
                         ext = Path(name).suffix.lower()
                         if ext in {".pdf", ".txt"}:
@@ -238,5 +241,7 @@ class GDriveStorage:
                 if not page_token:
                     break
 
-        _walk(inbox_id, "")
+        _walk(inbox_id, "", False)
+        if not folders:
+            _walk(root_id, "", True)
         return folders, folder_docs
