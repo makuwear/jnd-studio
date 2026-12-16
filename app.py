@@ -1494,6 +1494,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             parts = folder_key.split("/")
             folder_name = parts[-1]
             extra_texts: list[str] = list(folder_docs.get(folder_key, []))
+            extra_texts.extend(fn for fn, _, _ in entries)
             for depth in range(len(parts) - 1, 0, -1):
                 anc_key = "/".join(parts[:depth])
                 extra_texts.append(parts[depth - 1])
