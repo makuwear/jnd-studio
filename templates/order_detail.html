@@ -21,6 +21,7 @@
         </p>
     </div>
     <div class="actions-row">
+        <a href="{{ wa_link }}" target="_blank" rel="noopener" class="btn btn-secondary">WhatsApp Notify</a>
         {% if selected_items %}
         <a href="{{ url_for('order_stl_zip', order_id=order.id) }}" class="btn btn-secondary">
             <svg class="icon"><use href="#i-download"/></svg> Download all STL (.zip)

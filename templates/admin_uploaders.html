@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Uploaders - {{ business_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<a href="{{ url_for('admin_dashboard') }}">Admin</a> <span>/</span> <strong>Uploaders</strong>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <p class="eyebrow">Staff Roles</p>
+        <h1 class="page-title">Uploaders</h1>
+        <p class="page-subtitle">Staff sign in at /uploader/login and can ONLY upload designs.</p>
+    </div>
+</div>
+
+<div class="panel form-panel" style="margin-bottom:24px;">
+    <h2 class="section-title" style="margin-bottom:12px;">Create uploader account</h2>
+    <form method="post" action="{{ url_for('admin_uploader_new') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+            <label for="username">Username</label>
+            <input type="text" id="username" name="username" required>
+        </div>
+        <div class="form-group">
+            <label for="upw">Password (min 6 chars)</label>
+            <input type="password" id="upw" name="password" minlength="6" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Create uploader</button>
+    </form>
+</div>
+
+{% if uploaders %}
+<div class="table-wrap">
+    <table>
+        <thead><tr><th>Username</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
+        <tbody>
+            {% for u in uploaders %}
+            <tr>
+                <td><strong>{{ u.username }}</strong></td>
+                <td>{{ "Active" if u.is_active else "Disabled" }}</td>
+                <td class="tabular text-soft">{{ u.created_at[:10] }}</td>
+                <td>
+                    <div class="actions-row">
+                        <form method="post" action="{{ url_for('admin_uploader_toggle', uid=u.id) }}" style="margin:0;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-secondary btn-sm">{{ "Disable" if u.is_active else "Enable" }}</button>
+                        </form>
+                        <form method="post" action="{{ url_for('admin_uploader_delete', uid=u.id) }}" onsubmit="return confirm('Delete uploader {{ u.username|e }}?');" style="margin:0;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="empty-state">No uploader accounts created yet.</div>
+{% endif %}
+{% endblock %}

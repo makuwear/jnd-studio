@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Search by Image - {{ business_name }}{% endblock %}
+
+{% block public_content %}
+<div class="page-header">
+    <div>
+        <p class="eyebrow">Visual Search &middot; फोटो से खोजें</p>
+        <h1 class="page-title">📷 Search by Image</h1>
+        <p class="page-subtitle">Upload or snap a jewellery photo to find exact &amp; similar designs.</p>
+    </div>
+    <a href="{{ url_for('public_catalog') }}" class="btn btn-secondary">← Back</a>
+</div>
+
+<div class="panel form-panel" style="margin-bottom:24px;">
+    <form method="post" enctype="multipart/form-data" data-loading="Searching…">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+            <label for="searchImg">Photo / फोटो</label>
+            <div class="file-drop">
+                <input type="file" id="searchImg" name="image" accept="image/*" capture="environment" required>
+                <div class="file-drop-preview"><svg class="icon"><use href="#i-camera"/></svg></div>
+                <div>
+                    <div class="file-drop-title">Tap to snap or choose photo</div>
+                    <div class="file-drop-meta">PNG, JPG, WEBP</div>
+                </div>
+                <span class="file-drop-change">Change</span>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-go" style="width:100%; min-height:46px;">🔍 Find Designs / खोजें</button>
+    </form>
+</div>
+
+{% if exact_matches %}
+<div class="section-block">
+    <div class="section-header"><h2 class="section-title">Exact Match / बिल्कुल मिलता डिज़ाइन</h2></div>
+    <div class="design-grid">
+        {% for m in exact_matches %}
+        {% set d = m.design %}
+        {% set simg = d.thumb_webp_filename or d.webp_filename or d.image_filename %}
+        <div class="design-tile is-selected">
+            <div class="tile-media">
+                <span class="added-chip">{{ m.score }}% Match</span>
+                <a href="{{ url_for('public_design_detail', code=d.code) }}"><img src="{{ url_for('serve_public_image', filename=simg) }}" alt="{{ d.name }}"></a>
+            </div>
+            <div class="tile-body">
+                <a href="{{ url_for('public_design_detail', code=d.code) }}"><h3 class="tile-name">{{ d.name }}</h3></a>
+                <div class="tile-specs"><span class="spec-item"><span class="num">{{ "%.2f"|format(d.weight_grams) }}</span> g</span> <span class="spec-item"><span class="num">{{ "%.2f"|format(d.width_mm) }}</span> mm</span></div>
+                <form method="post" action="{{ url_for('cart_add') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="design_id" value="{{ d.id }}"><button type="submit" class="btn btn-go big-tile-btn">🛒 Add to Cart</button></form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if similar_matches %}
+<div class="section-block">
+    <div class="section-header"><h2 class="section-title">Similar Designs / मिलते-जुलते डिज़ाइन</h2></div>
+    <div class="design-grid">
+        {% for m in similar_matches %}
+        {% set d = m.design %}
+        {% set simg = d.thumb_webp_filename or d.webp_filename or d.image_filename %}
+        <div class="design-tile">
+            <div class="tile-media">
+                <span class="added-chip" style="background:var(--ink);">{{ m.score }}%</span>
+                <a href="{{ url_for('public_design_detail', code=d.code) }}"><img src="{{ url_for('serve_public_image', filename=simg) }}" alt="{{ d.name }}"></a>
+            </div>
+            <div class="tile-body">
+                <a href="{{ url_for('public_design_detail', code=d.code) }}"><h3 class="tile-name">{{ d.name }}</h3></a>
+                <div class="tile-specs"><span class="spec-item"><span class="num">{{ "%.2f"|format(d.weight_grams) }}</span> g</span> <span class="spec-item"><span class="num">{{ "%.2f"|format(d.width_mm) }}</span> mm</span></div>
+                <form method="post" action="{{ url_for('cart_add') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="design_id" value="{{ d.id }}"><button type="submit" class="btn btn-go big-tile-btn">🛒 Add to Cart</button></form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}

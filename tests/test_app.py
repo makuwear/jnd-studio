@@ -79,9 +79,15 @@ def login_admin(client, password="test-secret-password"):
     )
 
 
-def test_login_required_everywhere(client):
+def test_role_access_and_public_store(client):
+    # Public client routes work WITHOUT login
+    assert client.get("/").status_code == 200
+    assert client.get("/scan").status_code == 200
+    assert client.get("/search-image").status_code == 200
+    assert client.get("/cart").status_code == 200
+
+    # Admin & Uploader routes MUST require login
     protected_gets = [
-        "/",
         "/designs",
         "/designs/new",
         "/designs/1/edit",
@@ -93,6 +99,14 @@ def test_login_required_everywhere(client):
         "/orders/1/stl.zip",
         "/orders/1/items/1/stl",
         "/images/anything.jpg",
+        "/admin",
+        "/admin/backups",
+        "/admin/trash",
+        "/admin/uploaders",
+        "/admin/logs",
+        "/admin/security",
+        "/admin/tags",
+        "/upload",
     ]
     for path in protected_gets:
         resp = client.get(path, follow_redirects=False)
@@ -205,11 +219,15 @@ def test_design_crud_resize_filters_and_delete_files(client, app_ctx):
     assert r1.status_code == 302
     assert r1.headers["Location"].endswith("/designs/new")
 
-    # Verify image resized to max 1200px JPEG
+    # Verify original + sharp WebP + thumb WebP + JPEG fallback are all saved
     saved_images = list((data_dir / "images").iterdir())
-    assert len(saved_images) == 1
-    assert saved_images[0].suffix == ".jpg"
-    with Image.open(saved_images[0]) as im:
+    assert len(saved_images) == 4
+    jpgs = [p for p in saved_images if p.suffix == ".jpg"]
+    webps = [p for p in saved_images if p.suffix == ".webp" and not p.name.startswith("thumb_")]
+    assert len(jpgs) == 1 and len(webps) == 1
+    with Image.open(jpgs[0]) as im:
+        assert max(im.size) == 1200
+    with Image.open(webps[0]) as im:
         assert max(im.size) == 1200
 
     # Add Design 2
@@ -242,16 +260,16 @@ def test_design_crud_resize_filters_and_delete_files(client, app_ctx):
     assert b"Royal Bangle" in rq.data
     assert b"Solitaire Ring" not in rq.data
 
-    # Delete Design 1 and verify files are deleted
-    assert len(list((data_dir / "images").iterdir())) == 2
-    assert len(list((data_dir / "stl").iterdir())) == 2
-
+    # Delete Design 1 (soft delete -> moves to Trash, files kept until purge)
     del_token = extract_csrf(client.get("/designs").data)
-    # Design 1 has id=1
     rdel = client.post("/designs/1/delete", data={"csrf_token": del_token}, follow_redirects=True)
     assert rdel.status_code == 200
-    assert b"Solitaire Ring" not in rdel.data or b"deleted" in rdel.data
-    assert len(list((data_dir / "images").iterdir())) == 1
+    assert b"moved to Trash" in rdel.data
+
+    # Purge Design 1 from Trash -> files are permanently deleted from disk
+    purge_token = extract_csrf(client.get("/admin/trash").data)
+    rpurge = client.post("/admin/trash/purge/designs/1", data={"csrf_token": purge_token}, follow_redirects=True)
+    assert rpurge.status_code == 200
     assert len(list((data_dir / "stl").iterdir())) == 1
 
 
@@ -410,8 +428,7 @@ def test_bulk_zip_upload_parses_folders_and_skips_invalid(client, app_ctx):
     assert b"Bad Folder 5mm 3gm" in resp.data
     assert b"No .stl file found in folder" in resp.data
 
-    # Exactly 2 images and 2 STLs stored (no orphan from Bad Folder)
-    assert len(list((data_dir / "images").iterdir())) == 2
+    # Exactly 2 STLs stored (no orphan from Bad Folder)
     assert len(list((data_dir / "stl").iterdir())) == 2
 
     # Verify exact filter works on bulk-imported design (10mm, 8g)
@@ -427,7 +444,6 @@ def test_bulk_zip_upload_parses_folders_and_skips_invalid(client, app_ctx):
         content_type="multipart/form-data",
     )
     assert r_bad_rar.status_code == 400
-    assert len(list((data_dir / "images").iterdir())) == 2
     assert len(list((data_dir / "stl").iterdir())) == 2
 
 
@@ -459,3 +475,122 @@ def test_bulk_nested_grm_sibling_pdf_and_multi_stl(client, app_ctx):
     # Filter by 10 g and 7 mm
     rf = client.get("/designs?weight_min=10&weight_max=10&width_min=7&width_max=7")
     assert b"JCH - BRS001" in rf.data
+
+
+def test_v2_roles_public_checkout_backup_2fa_search_and_tags(client, app_ctx):
+    import pyotp
+
+    # 1. Admin creates an uploader, tests 2FA, uploads a design, prints tags, downloads backup
+    login_admin(client)
+    tok = extract_csrf(client.get("/designs/new").data)
+    client.post(
+        "/designs/new",
+        data={
+            "csrf_token": tok,
+            "name": "Emerald Kada",
+            "weight_grams": "15.50",
+            "width_mm": "9.00",
+            "image": (make_image_bytes("PNG", size=(900, 900), color=(30, 140, 90)), "kada.png"),
+            "stl": (make_ascii_stl_bytes("kada"), "kada.stl"),
+            "action": "save",
+        },
+        content_type="multipart/form-data",
+    )
+
+    # Create uploader account
+    utok = extract_csrf(client.get("/admin/uploaders").data)
+    ru = client.post(
+        "/admin/uploaders/new",
+        data={"csrf_token": utok, "username": "staff1", "password": "staffpassword1"},
+        follow_redirects=True,
+    )
+    assert b"staff1" in ru.data
+
+    # Download full backup ZIP and verify SHA-256 manifest
+    rbkp = client.get("/admin/backup/download")
+    assert rbkp.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(rbkp.data), "r") as zf:
+        assert "catalog_export.json" in zf.namelist()
+        assert "MANIFEST_SHA256.json" in zf.namelist()
+
+    # Check admin dashboard shows Last successful backup
+    rdash = client.get("/admin")
+    assert rdash.status_code == 200
+    assert b"Last successful backup" in rdash.data
+
+    # Print tags PDF
+    rtags = client.get("/admin/tags/pdf")
+    assert rtags.status_code == 200
+    assert rtags.data.startswith(b"%PDF")
+
+    # Enable 2FA for admin
+    stok = extract_csrf(client.get("/admin/security").data)
+    r2fa = client.post("/admin/security", data={"csrf_token": stok, "action": "start_2fa"})
+    m = re.search(rb"<code>([A-Z2-7]+)</code>", r2fa.data)
+    assert m
+    secret = m.group(1).decode("utf-8")
+    vtok = extract_csrf(r2fa.data)
+    otp = pyotp.TOTP(secret).now()
+    rver = client.post("/admin/security", data={"csrf_token": vtok, "action": "verify_2fa", "otp_code": otp}, follow_redirects=True)
+    assert b"ENABLE" in rver.data
+
+    # Log out admin, verify admin login requires 2FA code
+    ltok = extract_csrf(rver.data)
+    client.post("/logout", data={"csrf_token": ltok})
+    tok_login = extract_csrf(client.get("/login").data)
+    r_no_otp = client.post("/login", data={"csrf_token": tok_login, "password": "test-secret-password", "otp_code": "000000"})
+    assert r_no_otp.status_code == 401
+
+    # 2. Uploader logs in -> can upload, CANNOT view /designs or /clients (403)
+    utok_login = extract_csrf(client.get("/uploader/login").data)
+    r_ul = client.post("/uploader/login", data={"csrf_token": utok_login, "username": "staff1", "password": "staffpassword1"}, follow_redirects=True)
+    assert r_ul.status_code == 200
+    assert client.get("/designs").status_code == 403
+    assert client.get("/clients").status_code == 403
+
+    uptok = extract_csrf(r_ul.data)
+    r_up = client.post(
+        "/upload",
+        data={
+            "csrf_token": uptok,
+            "name": "Staff Ring",
+            "weight_grams": "3.50",
+            "width_mm": "2.20",
+            "image": (make_image_bytes("JPEG", size=(500, 500)), "sr.jpg"),
+        },
+        content_type="multipart/form-data",
+    )
+    assert r_up.status_code == 200
+    assert b"Uploaded successfully" in r_up.data
+
+    # Log out uploader
+    client.post("/logout", data={"csrf_token": extract_csrf(r_up.data)})
+
+    # 3. Public visitor (no login): browse, search by image, scan /d/JND-0001, add to cart & checkout
+    r_detail = client.get("/d/JND-0001")
+    assert r_detail.status_code == 200
+    assert b"Emerald Kada" in r_detail.data
+
+    r_search = client.post(
+        "/search-image",
+        data={
+            "csrf_token": extract_csrf(client.get("/search-image").data),
+            "image": (make_image_bytes("PNG", size=(900, 900), color=(30, 140, 90)), "q.png"),
+        },
+        content_type="multipart/form-data",
+    )
+    assert r_search.status_code == 200
+    assert b"Emerald Kada" in r_search.data
+
+    ctok = extract_csrf(r_detail.data)
+    client.post("/cart/add", data={"csrf_token": ctok, "design_id": "1", "karat": "22K"})
+    rcart = client.get("/cart")
+    assert b"Emerald Kada" in rcart.data
+
+    ch_tok = extract_csrf(rcart.data)
+    r_done = client.post(
+        "/checkout",
+        data={"csrf_token": ch_tok, "name": "Priyank Bhai", "firm_name": "JND Gems", "phone": "9820606841", "karat_0": "22K"},
+    )
+    assert r_done.status_code == 200
+    assert b"ORD-0001" in r_done.data

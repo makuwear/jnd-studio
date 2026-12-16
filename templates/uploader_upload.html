@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Upload Design - {{ business_name }}{% endblock %}
+
+{% block uploader_content %}
+{% if uploaded_ok %}
+<div class="panel" style="max-width:480px; margin:24px auto; text-align:center; padding:40px 24px;">
+    <div style="width:72px; height:72px; border-radius:999px; background:var(--emerald); color:#fff; font-size:38px; display:inline-flex; align-items:center; justify-content:center; margin-bottom:16px;">✓</div>
+    <h1 class="page-title" style="margin-bottom:12px;">Uploaded successfully ✓</h1>
+    <p class="text-soft" style="margin:0 0 24px;">अपलोड हो गया ✓</p>
+    <a href="{{ url_for('uploader_upload') }}" class="btn btn-go" style="width:100%; min-height:48px; font-size:16px;">⬆ Upload Another / नया अपलोड करें</a>
+</div>
+{% else %}
+<div class="panel form-panel" style="margin:16px auto;">
+    <h1 class="page-title" style="margin-bottom:16px;">⬆ Upload / अपलोड</h1>
+    <form method="post" enctype="multipart/form-data" data-loading="Uploading…">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+            <label for="name">Name / नाम</label>
+            <input type="text" id="name" name="name" required>
+        </div>
+        <div class="form-group">
+            <label for="weight_grams">Weight (g) / वज़न</label>
+            <input type="number" step="0.001" min="0.001" id="weight_grams" name="weight_grams" required>
+        </div>
+        <div class="form-group">
+            <label for="width_mm">Width (mm) / चौड़ाई</label>
+            <input type="number" step="0.01" min="0.01" id="width_mm" name="width_mm" required>
+        </div>
+        <div class="form-group">
+            <label for="image">Photo / फोटो *</label>
+            <div class="file-drop">
+                <input type="file" id="image" name="image" accept=".png,.jpg,.jpeg,.webp" required>
+                <div class="file-drop-preview"><svg class="icon"><use href="#i-upload"/></svg></div>
+                <div>
+                    <div class="file-drop-title">⬆ Tap to choose photo / फोटो चुनें</div>
+                    <div class="file-drop-meta">PNG, JPG, WEBP</div>
+                </div>
+                <span class="file-drop-change">Change</span>
+            </div>
+        </div>
+        <div class="form-group">
+            <label for="stl">CAD STL (optional) / सीएडी फ़ाइल</label>
+            <div class="file-drop">
+                <input type="file" id="stl" name="stl" accept=".stl">
+                <div class="file-drop-preview"><svg class="icon"><use href="#i-box"/></svg></div>
+                <div>
+                    <div class="file-drop-title">Choose .stl file (optional)</div>
+                    <div class="file-drop-meta">Optional</div>
+                </div>
+                <span class="file-drop-change">Change</span>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-go" style="width:100%; min-height:50px; font-size:17px;">✓ Confirm Upload / अपलोड पक्का करें</button>
+    </form>
+</div>
+{% endif %}
+{% endblock %}

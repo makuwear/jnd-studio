@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Tags &amp; QR - {{ business_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<a href="{{ url_for('admin_dashboard') }}">Admin</a> <span>/</span> <strong>Tags &amp; QR</strong>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <p class="eyebrow">Tagging</p>
+        <h1 class="page-title">Barcode &amp; QR Tags</h1>
+        <p class="page-subtitle">Print jewellery tags (QR + Code128 barcode) for scanning.</p>
+    </div>
+    <div class="actions-row">
+        <a href="{{ url_for('admin_tags_pdf') }}" class="btn btn-primary">
+            <svg class="icon"><use href="#i-download"/></svg> Print all tags (PDF)
+        </a>
+    </div>
+</div>
+
+{% if designs %}
+<div class="table-wrap">
+    <table>
+        <thead><tr><th>Code</th><th>Design</th><th class="num-col">Weight / Width</th><th>Tag Label (Karat / Note)</th><th>Print</th></tr></thead>
+        <tbody>
+            {% for d in designs %}
+            <tr>
+                <td class="tabular"><strong>{{ d.code }}</strong></td>
+                <td>{{ d.name }}</td>
+                <td class="num-col">{{ "%.2f"|format(d.weight_grams) }} g &middot; {{ "%.2f"|format(d.width_mm) }} mm</td>
+                <td>
+                    <form method="post" action="{{ url_for('admin_tag_edit', design_id=d.id) }}" class="remark-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="text" name="code" value="{{ d.code }}" style="width:100px; height:32px; padding:0 8px; border:1px solid var(--line-strong); border-radius:6px;">
+                        <input type="text" name="tag_notes" value="{{ d.tag_notes }}" placeholder="e.g. 22K" style="width:110px; height:32px; padding:0 8px; border:1px solid var(--line-strong); border-radius:6px;">
+                        <button type="submit" class="btn btn-secondary btn-sm">Save</button>
+                    </form>
+                </td>
+                <td>
+                    <a href="{{ url_for('admin_tags_pdf', ids=d.id) }}" class="btn btn-secondary btn-sm">Print tag</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="empty-state">No designs to tag yet.</div>
+{% endif %}
+{% endblock %}

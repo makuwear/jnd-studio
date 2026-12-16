@@ -1,0 +1,185 @@
+"""Image optimization (WebP + original), perceptual hashing, similarity, and QR/Barcode tags."""
+import io
+import json
+from pathlib import Path
+
+import barcode
+import imagehash
+import numpy as np
+import qrcode
+from barcode.writer import ImageWriter
+from PIL import Image, ImageOps
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.units import mm
+from reportlab.platypus import Image as RLImage, Paragraph, SimpleDocTemplate, Table, TableStyle
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib import colors
+
+
+def compute_image_signature(img: Image.Image) -> tuple[str, str, str]:
+    """Compute (phash_hex, dhash_hex, hsv_vector_json) using lightweight CPU math."""
+    rgb = img.convert("RGB")
+    p_hex = str(imagehash.phash(rgb))
+    d_hex = str(imagehash.dhash(rgb))
+
+    # 64-dim normalized HSV histogram for fast visual similarity ranking
+    hsv = rgb.resize((96, 96), Image.Resampling.BILINEAR).convert("HSV")
+    arr = np.asarray(hsv, dtype=np.uint8)
+    h_bins = np.histogram(arr[:, :, 0], bins=16, range=(0, 256))[0].astype(np.float32)
+    s_bins = np.histogram(arr[:, :, 1], bins=16, range=(0, 256))[0].astype(np.float32)
+    v_bins = np.histogram(arr[:, :, 2], bins=16, range=(0, 256))[0].astype(np.float32)
+    # Also include 16-bin center-crop saturation/value for jewellery metal/stone tone
+    cy1, cy2 = 24, 72
+    center_v = np.histogram(arr[cy1:cy2, cy1:cy2, 2], bins=16, range=(0, 256))[0].astype(np.float32)
+
+    vec = np.concatenate([h_bins, s_bins, v_bins, center_v])
+    norm = float(np.linalg.norm(vec))
+    if norm > 0:
+        vec = vec / norm
+    vec_json = json.dumps([round(float(x), 4) for x in vec])
+    return p_hex, d_hex, vec_json
+
+
+def score_similarity(
+    query_phash: str,
+    query_dhash: str,
+    query_vec_json: str,
+    cand_phash: str,
+    cand_dhash: str,
+    cand_vec_json: str,
+) -> tuple[bool, float]:
+    """Return (is_exact_match, similarity_score_0_to_100)."""
+    if not cand_phash or not query_phash:
+        return False, 0.0
+    try:
+        p_dist = imagehash.hex_to_hash(query_phash) - imagehash.hex_to_hash(cand_phash)
+        d_dist = imagehash.hex_to_hash(query_dhash) - imagehash.hex_to_hash(cand_dhash) if cand_dhash else p_dist
+    except Exception:
+        return False, 0.0
+
+    avg_dist = (p_dist + d_dist) / 2.0
+    is_exact = p_dist <= 6 or avg_dist <= 6.0
+    hash_sim = max(0.0, 1.0 - (avg_dist / 32.0))
+
+    vec_sim = 0.0
+    if query_vec_json and cand_vec_json:
+        try:
+            q_vec = np.array(json.loads(query_vec_json), dtype=np.float32)
+            c_vec = np.array(json.loads(cand_vec_json), dtype=np.float32)
+            if q_vec.shape == c_vec.shape:
+                vec_sim = float(np.clip(np.dot(q_vec, c_vec), 0.0, 1.0))
+        except Exception:
+            vec_sim = 0.0
+
+    combined = round((0.65 * hash_sim + 0.35 * vec_sim) * 100.0, 1)
+    return is_exact, combined
+
+
+def process_design_images(
+    raw_bytes: bytes,
+    orig_ext: str,
+    orig_dest: Path,
+    webp_dest: Path,
+    thumb_dest: Path,
+    jpeg_dest: Path,
+) -> tuple[str, str, str]:
+    """Save original image + sharp WebP (1200px) + thumb WebP (480px) + JPEG fallback."""
+    with Image.open(io.BytesIO(raw_bytes)) as img:
+        img.verify()
+    with Image.open(io.BytesIO(raw_bytes)) as img:
+        if (img.format or "").upper() not in {"PNG", "JPEG", "WEBP"}:
+            raise ValueError("Invalid image content. Allowed: PNG, JPG, WEBP.")
+        # Save high-quality original bytes for admin
+        orig_dest.write_bytes(raw_bytes)
+
+        oriented = ImageOps.exif_transpose(img)
+        if oriented.mode in ("RGBA", "LA") or (oriented.mode == "P" and "transparency" in oriented.info):
+            bg = Image.new("RGB", oriented.size, (255, 255, 255))
+            rgba = oriented.convert("RGBA")
+            bg.paste(rgba, mask=rgba.split()[3])
+            rgb = bg
+        elif oriented.mode != "RGB":
+            rgb = oriented.convert("RGB")
+        else:
+            rgb = oriented.copy()
+
+        sig = compute_image_signature(rgb)
+
+        # Sharp 1200px display WebP + JPEG fallback
+        display_img = rgb.copy()
+        display_img.thumbnail((1200, 1200), Image.Resampling.LANCZOS)
+        display_img.save(webp_dest, format="WEBP", quality=90, method=4)
+        display_img.save(jpeg_dest, format="JPEG", quality=90, optimize=True)
+
+        # Crisp 480px grid thumbnail WebP
+        thumb_img = rgb.copy()
+        thumb_img.thumbnail((480, 480), Image.Resampling.LANCZOS)
+        thumb_img.save(thumb_dest, format="WEBP", quality=88, method=4)
+
+        return sig
+
+
+def generate_qr_png(url: str) -> bytes:
+    qr = qrcode.QRCode(version=1, box_size=8, border=1)
+    qr.add_data(url)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="black", back_color="white")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def generate_barcode_png(code: str) -> bytes:
+    code128 = barcode.get("code128", code, writer=ImageWriter())
+    buf = io.BytesIO()
+    code128.write(buf, options={"module_width": 0.28, "module_height": 7.0, "font_size": 7, "text_distance": 2.5, "quiet_zone": 2.0})
+    return buf.getvalue()
+
+
+def generate_tags_pdf(tags: list[dict], base_url: str, shop_name: str) -> bytes:
+    """Generate printable A4 sheet of jewellery tags (QR + Code128 Barcode + Code + Weight/Karat)."""
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=10 * mm, rightMargin=10 * mm, topMargin=10 * mm, bottomMargin=10 * mm)
+    styles = getSampleStyleSheet()
+    code_style = ParagraphStyle("TagCode", parent=styles["Normal"], fontSize=9, leading=11, fontName="Helvetica-Bold")
+    meta_style = ParagraphStyle("TagMeta", parent=styles["Normal"], fontSize=7.5, leading=9.5, textColor=colors.HexColor("#444444"))
+
+    cells = []
+    for tag in tags:
+        scan_url = f"{base_url.rstrip('/')}/d/{tag['code']}"
+        qr_img = RLImage(io.BytesIO(generate_qr_png(scan_url)), width=18 * mm, height=18 * mm)
+        bar_img = RLImage(io.BytesIO(generate_barcode_png(tag["code"])), width=38 * mm, height=12 * mm)
+
+        weight_txt = f"{tag['weight_grams']:.2f} g · {tag['width_mm']:.2f} mm"
+        karat_txt = f" · {tag['tag_notes']}" if tag.get("tag_notes") else ""
+        info = [
+            Paragraph(f"{shop_name}", meta_style),
+            Paragraph(f"{tag['code']} — {tag['name'][:22]}", code_style),
+            Paragraph(f"{weight_txt}{karat_txt}", meta_style),
+            bar_img,
+        ]
+        inner = Table([[qr_img, info]], colWidths=[20 * mm, 42 * mm])
+        inner.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 2), ("RIGHTPADDING", (0, 0), (-1, -1), 2)]))
+        cells.append(inner)
+
+    # 3 tags per row on A4
+    rows = []
+    for i in range(0, len(cells), 3):
+        row = cells[i : i + 3]
+        while len(row) < 3:
+            row.append("")
+        rows.append(row)
+
+    grid = Table(rows, colWidths=[63 * mm, 63 * mm, 63 * mm])
+    grid.setStyle(
+        TableStyle(
+            [
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cccccc")),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ]
+        )
+    )
+    doc.build([grid])
+    return buf.getvalue()

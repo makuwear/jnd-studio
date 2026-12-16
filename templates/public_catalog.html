@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Catalog - {{ business_name }}{% endblock %}
+
+{% block public_content %}
+<div class="page-header">
+    <div>
+        <p class="eyebrow">Catalogue &middot; डिज़ाइन</p>
+        <h1 class="page-title">{{ business_name }}</h1>
+        <p class="page-subtitle tabular">{{ designs|length }} design{{ "" if designs|length == 1 else "s" }} available</p>
+    </div>
+    <div class="actions-row">
+        <a href="{{ url_for('search_by_image') }}" class="btn btn-secondary" data-voice="Search by photo">📷 Photo Search / फोटो से खोजें</a>
+        <a href="{{ url_for('cart_view') }}" class="btn btn-go" data-voice="View cart and order">🛒 Cart ({{ cart_count }}) / ऑर्डर करें</a>
+    </div>
+</div>
+
+<button type="button" class="btn btn-secondary btn-sm filter-sheet-btn" data-filter-toggle="pubFilterPanel" aria-expanded="false">
+    <svg class="icon icon-sm"><use href="#i-filter"/></svg> Filter / फ़िल्टर
+</button>
+
+<div class="filter-panel" id="pubFilterPanel">
+    <form method="get" action="{{ url_for('public_catalog') }}" class="filter-bar">
+        <div class="form-group">
+            <label for="q">Name / नाम</label>
+            <input type="text" id="q" name="q" value="{{ filters.q }}">
+        </div>
+        <div class="form-group">
+            <label for="weight_min">Weight min (g)</label>
+            <input type="number" step="any" id="weight_min" name="weight_min" value="{{ filters.weight_min }}">
+        </div>
+        <div class="form-group">
+            <label for="weight_max">Weight max (g)</label>
+            <input type="number" step="any" id="weight_max" name="weight_max" value="{{ filters.weight_max }}">
+        </div>
+        <div class="form-group">
+            <label for="width_min">Width min (mm)</label>
+            <input type="number" step="any" id="width_min" name="width_min" value="{{ filters.width_min }}">
+        </div>
+        <div class="form-group">
+            <label for="width_max">Width max (mm)</label>
+            <input type="number" step="any" id="width_max" name="width_max" value="{{ filters.width_max }}">
+        </div>
+        <div class="actions-row">
+            <button type="submit" class="btn btn-secondary">Apply</button>
+            <a href="{{ url_for('public_catalog') }}" class="btn btn-ghost">Clear</a>
+        </div>
+    </form>
+</div>
+
+{% if designs %}
+<div class="design-grid">
+    {% for d in designs %}
+    {% set img_file = d.thumb_webp_filename or d.webp_filename or d.image_filename %}
+    {% set full_file = d.webp_filename or d.image_filename %}
+    <div class="design-tile {% if d.id in cart_ids %}is-selected{% endif %}">
+        <div class="tile-media">
+            {% if d.id in cart_ids %}
+            <span class="added-chip">In Cart ✓</span>
+            {% endif %}
+            <img loading="lazy" data-lightbox data-fullsrc="{{ url_for('serve_public_image', filename=full_file) }}" src="{{ url_for('serve_public_image', filename=img_file) }}" alt="{{ d.name }}">
+        </div>
+        <div class="tile-body">
+            <a href="{{ url_for('public_design_detail', code=d.code) }}"><h2 class="tile-name">{{ d.name }}</h2></a>
+            <div class="tile-specs">
+                <span class="spec-item"><span class="num">{{ "%.2f"|format(d.weight_grams) }}</span> <span class="unit">g</span></span>
+                <span class="spec-item"><span class="num">{{ "%.2f"|format(d.width_mm) }}</span> <span class="unit">mm</span></span>
+            </div>
+            <form method="post" action="{{ url_for('cart_add') }}" style="margin-top:auto;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="design_id" value="{{ d.id }}">
+                <button type="submit" class="btn btn-go big-tile-btn" data-voice="Add to cart">🛒 Add to Cart / कार्ट में डालें</button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+    <h2 class="empty-title">No designs found.</h2>
+    <a href="{{ url_for('public_catalog') }}" class="btn btn-secondary">Show all</a>
+</div>
+{% endif %}
+{% endblock %}

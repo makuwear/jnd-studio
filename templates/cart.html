@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Cart &amp; Order - {{ business_name }}{% endblock %}
+
+{% block public_content %}
+<div class="page-header">
+    <div>
+        <p class="eyebrow">Checkout / ऑर्डर</p>
+        <h1 class="page-title">🛒 Your Cart ({{ items|length }})</h1>
+    </div>
+    <a href="{{ url_for('public_catalog') }}" class="btn btn-secondary">← Back / वापस</a>
+</div>
+
+{% if items %}
+<form method="post" action="{{ url_for('public_checkout') }}" data-loading="Confirming…">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="table-wrap" style="margin-bottom:24px;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Image</th>
+                    <th>Design</th>
+                    <th class="num-col">Weight</th>
+                    <th>Karat / कैरेट</th>
+                    <th>Remove</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for it in items %}
+                {% set d = it.design %}
+                {% set simg = d.thumb_webp_filename or d.webp_filename or d.image_filename %}
+                <tr>
+                    <td><img class="thumb-sm" src="{{ url_for('serve_public_image', filename=simg) }}" alt="{{ d.name }}"></td>
+                    <td><strong>{{ d.name }}</strong> <span class="text-soft">({{ d.code }})</span></td>
+                    <td class="num-col">{{ "%.2f"|format(d.weight_grams) }} g</td>
+                    <td>
+                        <select name="karat_{{ it.idx }}" style="height:38px; padding:0 10px; border:1px solid var(--line-strong); border-radius:8px;">
+                            {% for k in karat_options %}
+                            <option value="{{ k }}" {% if it.karat == k %}selected{% endif %}>{{ k }}</option>
+                            {% endfor %}
+                        </select>
+                    </td>
+                    <td>
+                        <button type="submit" formaction="{{ url_for('cart_remove', idx=it.idx) }}" class="btn btn-danger btn-sm">✕ Remove</button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="panel form-panel">
+        <h2 class="section-title" style="margin-bottom:16px;">Your Details / आपका विवरण</h2>
+        <div class="form-group">
+            <label for="name">Name / नाम *</label>
+            <input type="text" id="name" name="name" required>
+        </div>
+        <div class="form-group">
+            <label for="firm_name">Firm Name / दुकान या फर्म का नाम</label>
+            <input type="text" id="firm_name" name="firm_name">
+        </div>
+        <div class="form-group">
+            <label for="phone">Phone Number / फ़ोन नंबर *</label>
+            <input type="text" id="phone" name="phone" inputmode="tel" required>
+        </div>
+        <button type="submit" class="btn btn-go" style="width:100%; min-height:48px; font-size:17px;" data-voice="Confirm order">
+            ✓ Confirm Order / ऑर्डर पक्का करें
+        </button>
+    </div>
+</form>
+{% else %}
+<div class="empty-state">
+    <h2 class="empty-title">Your cart is empty / कार्ट खाली है</h2>
+    <a href="{{ url_for('public_catalog') }}" class="btn btn-go" style="min-height:46px;">Browse Designs / डिज़ाइन देखें</a>
+</div>
+{% endif %}
+{% endblock %}

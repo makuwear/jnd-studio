@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Security (2FA) - {{ business_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<a href="{{ url_for('admin_dashboard') }}">Admin</a> <span>/</span> <strong>Security (2FA)</strong>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <p class="eyebrow">Authentication</p>
+        <h1 class="page-title">Two-Factor Authentication (2FA)</h1>
+        <p class="page-subtitle">Works with Google Authenticator, Microsoft Authenticator, or Authy (no Google login dependency).</p>
+    </div>
+</div>
+
+<div class="panel form-panel">
+    {% if totp_enabled %}
+    <p style="color:var(--emerald); font-weight:600;">2FA is currently ENABLED ✓</p>
+    <form method="post" onsubmit="return confirm('Disable 2FA?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="disable_2fa">
+        <button type="submit" class="btn btn-danger">Disable 2FA</button>
+    </form>
+    {% elif pending_secret %}
+    <p>1. Scan this QR code in your Authenticator app (or enter key: <code>{{ pending_secret }}</code>):</p>
+    <img src="data:image/png;base64,{{ qr_b64 }}" alt="2FA QR Code" style="width:180px; height:180px; border:1px solid var(--line); margin-bottom:16px;">
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="verify_2fa">
+        <div class="form-group">
+            <label for="otp_code">2. Enter the 6-digit code to activate</label>
+            <input type="text" id="otp_code" name="otp_code" inputmode="numeric" maxlength="6" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Verify &amp; Enable 2FA</button>
+    </form>
+    {% else %}
+    <p class="text-soft">2FA is currently off. Enable it to require a 6-digit authenticator code at admin login.</p>
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="start_2fa">
+        <button type="submit" class="btn btn-primary">Set up 2FA</button>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

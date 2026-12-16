@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Backups - {{ business_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<a href="{{ url_for('admin_dashboard') }}">Admin</a> <span>/</span> <strong>Backups</strong>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <p class="eyebrow">Data Safety</p>
+        <h1 class="page-title">Backups</h1>
+        <p class="page-subtitle">30 daily + permanent monthly copies with SHA-256 checksums.</p>
+    </div>
+    <div class="actions-row">
+        <form method="post" action="{{ url_for('admin_backup_run') }}" style="margin:0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary">Run backup now</button>
+        </form>
+        <a href="{{ url_for('admin_backup_download') }}" class="btn btn-primary">Download full backup</a>
+    </div>
+</div>
+
+{% if runs %}
+<div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>Date (UTC)</th>
+                <th>Destination</th>
+                <th>Status</th>
+                <th class="num-col">Files</th>
+                <th>SHA-256 Checksum</th>
+                <th>Details</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in runs %}
+            <tr>
+                <td class="tabular">{{ r.created_at }}</td>
+                <td><strong>{{ r.destination }}</strong></td>
+                <td>{{ r.status }}</td>
+                <td class="num-col">{{ r.file_count }}</td>
+                <td class="tabular text-soft" style="font-family:monospace; font-size:12px;">{{ r.checksum_sha256[:16] }}...</td>
+                <td class="text-soft">{{ r.details or "—" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="empty-state">No backups run yet. Click <strong>Run backup now</strong> or <strong>Download full backup</strong>.</div>
+{% endif %}
+{% endblock %}

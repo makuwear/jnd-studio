@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard - {{ business_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<span>Admin</span> <span>/</span> <strong>Dashboard</strong>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <p class="eyebrow">Overview</p>
+        <h1 class="page-title">Admin Dashboard</h1>
+        <p class="page-subtitle tabular">
+            Last successful backup:
+            {% if last_backup %}
+            <strong data-date="{{ last_backup.created_at[:10] }}">{{ last_backup.created_at }}</strong> ({{ last_backup.created_at }})
+            {% else %}
+            <strong>No backup recorded yet</strong>
+            {% endif %}
+        </p>
+    </div>
+    <div class="actions-row">
+        <a href="{{ url_for('admin_backup_download') }}" class="btn btn-primary">
+            <svg class="icon"><use href="#i-download"/></svg> Download full backup
+        </a>
+        <form method="post" action="{{ url_for('admin_backup_run') }}" style="margin:0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary">Run backup now</button>
+        </form>
+    </div>
+</div>
+
+<div class="stats-strip">
+    <div class="stat-tile">
+        <div class="stat-label">Active designs</div>
+        <div class="stat-value" data-countup="{{ design_count }}">{{ design_count }}</div>
+    </div>
+    <div class="stat-tile">
+        <div class="stat-label">Active orders</div>
+        <div class="stat-value" data-countup="{{ order_count }}">{{ order_count }}</div>
+    </div>
+    <div class="stat-tile">
+        <div class="stat-label">In trash</div>
+        <div class="stat-value" data-countup="{{ trash_count }}">{{ trash_count }}</div>
+    </div>
+</div>
+
+<div class="actions-row">
+    <a href="{{ url_for('designs_list') }}" class="btn btn-secondary">Designs</a>
+    <a href="{{ url_for('clients_list') }}" class="btn btn-secondary">Clients &amp; orders</a>
+    <a href="{{ url_for('admin_tags') }}" class="btn btn-secondary">Tags &amp; QR</a>
+    <a href="{{ url_for('admin_uploaders') }}" class="btn btn-secondary">Uploaders</a>
+    <a href="{{ url_for('admin_security') }}" class="btn btn-secondary">Security (2FA)</a>
+    <a href="{{ url_for('admin_trash') }}" class="btn btn-secondary">Trash</a>
+    <a href="{{ url_for('admin_logs') }}" class="btn btn-secondary">Audit logs</a>
+</div>
+{% endblock %}

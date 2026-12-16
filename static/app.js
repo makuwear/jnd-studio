@@ -234,9 +234,42 @@
         });
     });
 
-    // 13. Lightbox & Shortcuts modal & Keyboard shortcuts
+    // 13. Lightbox (with zoom + swipe + prev/next) & Shortcuts modal
     var lb = document.getElementById("lightbox");
     var lbImg = document.getElementById("lightboxImg");
+    var lbPrev = document.getElementById("lbPrev");
+    var lbNext = document.getElementById("lbNext");
+    var lbClose = document.getElementById("lbClose");
+    var lbList = [];
+    var lbIndex = 0;
+
+    function showLbAt(idx) {
+        if (!lbList.length || !lbImg) return;
+        lbIndex = (idx + lbList.length) % lbList.length;
+        lbImg.src = lbList[lbIndex].getAttribute("data-fullsrc") || lbList[lbIndex].src;
+        lbImg.alt = lbList[lbIndex].alt || "Design preview";
+        lbImg.classList.remove("zoomed");
+    }
+
+    if (lbImg) {
+        lbImg.addEventListener("click", function (e) {
+            e.stopPropagation();
+            lbImg.classList.toggle("zoomed");
+        });
+    }
+    if (lbPrev) lbPrev.addEventListener("click", function (e) { e.stopPropagation(); showLbAt(lbIndex - 1); });
+    if (lbNext) lbNext.addEventListener("click", function (e) { e.stopPropagation(); showLbAt(lbIndex + 1); });
+    if (lbClose) lbClose.addEventListener("click", function (e) { e.stopPropagation(); lb.classList.remove("open"); });
+
+    if (lb) {
+        var touchX = 0;
+        lb.addEventListener("touchstart", function (e) { touchX = e.changedTouches[0].clientX; }, { passive: true });
+        lb.addEventListener("touchend", function (e) {
+            var dx = e.changedTouches[0].clientX - touchX;
+            if (Math.abs(dx) > 45) showLbAt(dx < 0 ? lbIndex + 1 : lbIndex - 1);
+        }, { passive: true });
+    }
+
     var shortcutsModal = document.getElementById("shortcutsModal");
     var shortcutsBtn = document.getElementById("shortcutsBtn");
 
@@ -250,8 +283,9 @@
     document.addEventListener("click", function (e) {
         var t = e.target;
         if (t && t.matches("[data-lightbox]")) {
-            lbImg.src = t.src;
-            lbImg.alt = t.alt || "Design preview";
+            lbList = Array.prototype.slice.call(document.querySelectorAll("[data-lightbox]"));
+            lbIndex = Math.max(0, lbList.indexOf(t));
+            showLbAt(lbIndex);
             lb.classList.add("open");
         }
     });
@@ -267,6 +301,11 @@
             setDrawer(false);
             return;
         }
+        if (lb && lb.classList.contains("open")) {
+            if (e.key === "ArrowRight") showLbAt(lbIndex + 1);
+            if (e.key === "ArrowLeft") showLbAt(lbIndex - 1);
+            return;
+        }
         if (inInput) return;
 
         if (e.key === "/" && globalSearch) {
@@ -278,6 +317,33 @@
         } else if (e.key === "n") {
             var addBtn = document.querySelector("[data-shortcut-new]");
             if (addBtn) window.location.href = addBtn.getAttribute("href");
+        }
+    });
+
+    // 14. Optional voice hints (Web Speech API, zero cost)
+    var voiceEnabled = localStorage.getItem("jnd_voice_hints") === "1";
+    var voiceToggle = document.getElementById("voiceHintsBtn");
+    function updateVoiceBtn() {
+        if (voiceToggle) voiceToggle.textContent = voiceEnabled ? "🔊 Voice On" : "🔇 Voice";
+    }
+    updateVoiceBtn();
+    if (voiceToggle) {
+        voiceToggle.addEventListener("click", function () {
+            voiceEnabled = !voiceEnabled;
+            localStorage.setItem("jnd_voice_hints", voiceEnabled ? "1" : "0");
+            updateVoiceBtn();
+            if (voiceEnabled && window.speechSynthesis) {
+                window.speechSynthesis.cancel();
+                window.speechSynthesis.speak(new SpeechSynthesisUtterance("Voice hints enabled"));
+            }
+        });
+    }
+    document.addEventListener("click", function (e) {
+        if (!voiceEnabled || !window.speechSynthesis) return;
+        var el = e.target.closest("[data-voice]");
+        if (el) {
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(new SpeechSynthesisUtterance(el.getAttribute("data-voice")));
         }
     });
 

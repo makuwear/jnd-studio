@@ -21,7 +21,7 @@
                 <span class="monogram"><span class="monogram-inner">{{ business_name[:1]|upper }}</span></span>
                 <h1 class="login-shop">{{ business_name }}</h1>
             </div>
-            <p class="login-sub">Sign in to your studio</p>
+            <p class="login-sub">Admin sign in</p>
             <form method="post" action="{{ url_for('login') }}" data-loading="Signing in…">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 {% if next_url %}
@@ -34,8 +34,18 @@
                         <button type="button" class="pw-toggle" data-pw-toggle="password">Show</button>
                     </div>
                 </div>
+                {% if totp_enabled %}
+                <div class="form-group">
+                    <label for="otp_code">Authenticator 6-digit code (2FA)</label>
+                    <input type="text" id="otp_code" name="otp_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
+                </div>
+                {% endif %}
                 <button type="submit" class="btn btn-primary" style="width:100%;">Sign in</button>
             </form>
+            <p class="field-hint" style="margin-top:16px; text-align:center;">
+                <a href="{{ url_for('public_catalog') }}">Public store</a> &middot;
+                <a href="{{ url_for('uploader_login') }}">Staff uploader</a>
+            </p>
         </div>
     </div>
 </div>

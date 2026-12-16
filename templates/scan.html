@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Scan Tag - {{ business_name }}{% endblock %}
+
+{% block public_content %}
+<div class="page-header">
+    <div>
+        <p class="eyebrow">Tag Scanner &middot; स्कैन करें</p>
+        <h1 class="page-title">📷 Scan QR / Barcode</h1>
+        <p class="page-subtitle">Point your phone camera at a tag, or use a USB/Bluetooth scanner.</p>
+    </div>
+    <a href="{{ url_for('public_catalog') }}" class="btn btn-secondary">← Back</a>
+</div>
+
+<div class="panel form-panel">
+    <div style="margin-bottom:16px;">
+        <video id="scanVideo" autoplay playsinline style="width:100%; border-radius:8px; background:#000; display:none;"></video>
+        <button type="button" id="startCamBtn" class="btn btn-go" style="width:100%; min-height:46px;">📷 Start Camera / कैमरा चालू करें</button>
+        <p id="scanStatus" class="field-hint" style="margin-top:8px;"></p>
+    </div>
+
+    <div class="form-group">
+        <label for="manualCode">Or scan / type Design Code (e.g. JND-0001)</label>
+        <div class="input-wrap" style="gap:8px;">
+            <input type="text" id="manualCode" placeholder="JND-0001" autofocus>
+            <button type="button" id="goCodeBtn" class="btn btn-primary">Open</button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var input = document.getElementById("manualCode");
+    var goBtn = document.getElementById("goCodeBtn");
+    function openCode(raw) {
+        var val = (raw || "").trim();
+        if (!val) return;
+        if (val.indexOf("/d/") !== -1) {
+            window.location.href = val;
+            return;
+        }
+        window.location.href = "/d/" + encodeURIComponent(val);
+    }
+    if (goBtn) goBtn.addEventListener("click", function () { openCode(input.value); });
+    if (input) input.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); openCode(input.value); } });
+
+    var startBtn = document.getElementById("startCamBtn");
+    var video = document.getElementById("scanVideo");
+    var status = document.getElementById("scanStatus");
+    if (startBtn && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        startBtn.addEventListener("click", function () {
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }).then(function (stream) {
+                video.srcObject = stream;
+                video.style.display = "block";
+                if ("BarcodeDetector" in window) {
+                    var detector = new BarcodeDetector({ formats: ["qr_code", "code_128", "ean_13"] });
+                    status.textContent = "Scanning… point camera at tag.";
+                    setInterval(function () {
+                        if (video.readyState === video.HAVE_ENOUGH_DATA) {
+                            detector.detect(video).then(function (codes) {
+                                if (codes && codes.length) openCode(codes[0].rawValue);
+                            }).catch(function () {});
+                        }
+                    }, 350);
+                } else {
+                    status.textContent = "Camera preview active. Type the code below or use your phone's native QR camera.";
+                }
+            }).catch(function () {
+                status.textContent = "Camera permission denied. Type or scan with USB/Bluetooth scanner below.";
+            });
+        });
+    }
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ design.name }} - {{ business_name }}{% endblock %}
+
+{% block public_content %}
+<div class="breadcrumbs" style="margin-bottom:16px;">
+    <a href="{{ url_for('public_catalog') }}">Designs / डिज़ाइन</a> <span>/</span> <strong>{{ design.code }}</strong>
+</div>
+
+{% set full_file = design.webp_filename or design.image_filename %}
+<div class="panel" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:24px; align-items:center;">
+    <div class="tile-media" style="border-radius:8px; border:1px solid var(--line);">
+        <img data-lightbox data-fullsrc="{{ url_for('serve_public_image', filename=full_file) }}" src="{{ url_for('serve_public_image', filename=full_file) }}" alt="{{ design.name }}">
+    </div>
+    <div>
+        <p class="eyebrow">{{ design.code }}</p>
+        <h1 class="page-title" style="margin-bottom:12px;">{{ design.name }}</h1>
+        <p style="font-size:18px; margin:0 0 16px;" class="tabular">
+            <strong>{{ "%.2f"|format(design.weight_grams) }}</strong> <span class="text-soft">g</span> &middot;
+            <strong>{{ "%.2f"|format(design.width_mm) }}</strong> <span class="text-soft">mm</span>
+        </p>
+        <form method="post" action="{{ url_for('cart_add') }}" class="form-panel">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="design_id" value="{{ design.id }}">
+            <div class="form-group">
+                <label for="karat">Karat / कैरेट</label>
+                <select id="karat" name="karat" style="width:100%; height:44px; padding:0 12px; border:1px solid var(--line-strong); border-radius:8px; font-size:15px;">
+                    <option value="22K">22K</option>
+                    <option value="18K">18K</option>
+                    <option value="14K">14K</option>
+                    <option value="24K">24K</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-go" style="width:100%; min-height:48px; font-size:16px;" data-voice="Add to cart">
+                🛒 Add to Cart / कार्ट में डालें
+            </button>
+        </form>
+    </div>
+</div>
+
+{% if similar %}
+<div class="section-block" style="margin-top:32px;">
+    <div class="section-header">
+        <h2 class="section-title">Similar designs / मिलते-जुलते डिज़ाइन</h2>
+    </div>
+    <div class="design-grid">
+        {% for s in similar %}
+        {% set sd = s.design %}
+        {% set simg = sd.thumb_webp_filename or sd.webp_filename or sd.image_filename %}
+        <div class="design-tile">
+            <div class="tile-media">
+                <a href="{{ url_for('public_design_detail', code=sd.code) }}">
+                    <img loading="lazy" src="{{ url_for('serve_public_image', filename=simg) }}" alt="{{ sd.name }}">
+                </a>
+            </div>
+            <div class="tile-body">
+                <a href="{{ url_for('public_design_detail', code=sd.code) }}"><h3 class="tile-name">{{ sd.name }}</h3></a>
+                <div class="tile-specs">
+                    <span class="spec-item"><span class="num">{{ "%.2f"|format(sd.weight_grams) }}</span> <span class="unit">g</span></span>
+                    <span class="spec-item"><span class="num">{{ "%.2f"|format(sd.width_mm) }}</span> <span class="unit">mm</span></span>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}

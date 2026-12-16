@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Trash - {{ business_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<a href="{{ url_for('admin_dashboard') }}">Admin</a> <span>/</span> <strong>Trash</strong>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <p class="eyebrow">Soft Delete</p>
+        <h1 class="page-title">Trash</h1>
+        <p class="page-subtitle">Deleted items are kept safely here and can be restored anytime.</p>
+    </div>
+</div>
+
+<div class="section-block">
+    <h2 class="section-title">Designs ({{ designs|length }})</h2>
+    {% if designs %}
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Name</th><th>Code</th><th>Deleted at</th><th>Actions</th></tr></thead>
+            <tbody>
+                {% for d in designs %}
+                <tr>
+                    <td><strong>{{ d.name }}</strong></td>
+                    <td class="tabular">{{ d.code }}</td>
+                    <td class="tabular text-soft">{{ d.deleted_at }}</td>
+                    <td>
+                        <div class="actions-row">
+                            <form method="post" action="{{ url_for('admin_trash_restore', kind='designs', item_id=d.id) }}" style="margin:0;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-secondary btn-sm">Restore</button>
+                            </form>
+                            <form method="post" action="{{ url_for('admin_trash_purge', kind='designs', item_id=d.id) }}" onsubmit="return confirm('Permanently delete {{ d.name|e }} and its files?');" style="margin:0;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-danger btn-sm">Purge</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">No designs in Trash.</div>
+    {% endif %}
+</div>
+
+<div class="section-block">
+    <h2 class="section-title">Clients ({{ clients|length }}) &amp; Orders ({{ orders|length }})</h2>
+    {% if clients or orders %}
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Type</th><th>Label</th><th>Deleted at</th><th>Restore</th></tr></thead>
+            <tbody>
+                {% for c in clients %}
+                <tr>
+                    <td>Client</td><td><strong>{{ c.name }}</strong></td><td class="tabular">{{ c.deleted_at }}</td>
+                    <td>
+                        <form method="post" action="{{ url_for('admin_trash_restore', kind='clients', item_id=c.id) }}" style="margin:0;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-secondary btn-sm">Restore</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+                {% for o in orders %}
+                <tr>
+                    <td>Order</td><td><strong>{{ o.order_number }}</strong></td><td class="tabular">{{ o.deleted_at }}</td>
+                    <td>
+                        <form method="post" action="{{ url_for('admin_trash_restore', kind='orders', item_id=o.id) }}" style="margin:0;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-secondary btn-sm">Restore</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">No clients or orders in Trash.</div>
+    {% endif %}
+</div>
+{% endblock %}

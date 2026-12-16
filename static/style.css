@@ -967,11 +967,117 @@ body.sidebar-collapsed .nav-item {
     box-shadow: 0 1px 2px rgba(31, 27, 22, 0.08);
 }
 
-/* Design Grid (Cushion Tiles) */
+/* Design Grid (Cushion Tiles: 2 col mobile, 3 col tablet, 4 col desktop) */
 .design-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--s-4);
+}
+
+@media (max-width: 1024px) {
+    .design-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767px) {
+    .design-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--s-3);
+    }
+}
+
+/* Public Client Header & Simple Icon UI */
+.public-header {
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    padding: var(--s-3) var(--s-6);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-3);
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: 45;
+}
+
+.public-nav {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    flex-wrap: wrap;
+}
+
+.btn-go {
+    background: var(--emerald);
+    border-color: var(--emerald);
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+.btn-go:hover {
+    background: #245444;
+    border-color: #245444;
+}
+
+.big-tile-btn {
+    width: 100%;
+    min-height: 44px;
+    font-size: var(--t-15);
+    margin-top: var(--s-2);
+}
+
+/* Lightbox Zoom + Next/Prev */
+.lightbox-stage {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 94vw;
+    max-height: 88vh;
+}
+
+.lightbox-img {
+    transition: transform 180ms var(--ease);
+    cursor: zoom-in;
+}
+
+.lightbox-img.zoomed {
+    transform: scale(1.75);
+    cursor: zoom-out;
+}
+
+.lb-nav {
+    position: fixed;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 44px;
+    height: 44px;
+    border-radius: var(--r-pill);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    font-size: 20px;
+    cursor: pointer;
+    z-index: 105;
+}
+
+.lb-prev { left: 16px; }
+.lb-next { right: 16px; }
+.lb-close {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--r-pill);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    font-size: 22px;
+    cursor: pointer;
+    z-index: 105;
 }
 
 .design-tile {
