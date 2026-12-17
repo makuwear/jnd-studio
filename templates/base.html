@@ -9,7 +9,7 @@
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect x='2' y='4' width='32' height='28' rx='6' fill='%234F3267' stroke='%23D4AF37' stroke-width='2'/%3E%3Ctext x='18' y='22' text-anchor='middle' font-family='Inter,sans-serif' font-size='11' font-weight='800' fill='%23F6DFA0'%3E{{ business_name.split()[0][:3]|upper }}%3C/text%3E%3C/svg%3E">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
     <title>{% block title %}{{ business_name }}{% endblock %}</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.min.css', v=10) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.min.css', v=11) }}">
 </head>
 <body>
     <!-- Inline SVG Icon Sprite -->
@@ -176,14 +176,27 @@
     {% block unauth_content %}{% endblock %}
 
     {% else %}
-    <!-- Public Client Catalog Layout -->
+    <!-- Public Client Catalog Layout (CaratLane-inspired E-commerce Shell) -->
     <div class="public-shell">
+        <div class="cl-promo-bar">
+            <span>{{ business_name }} &middot; Fine Jewellery Designs</span>
+        </div>
         <header class="public-header">
             <div class="public-header-inner">
                 <a class="mobile-brand" href="{{ url_for('public_catalog') }}">
                     <span class="monogram"><span class="monogram-inner">{{ business_name.split()[0][:3]|upper }}</span></span>
                     <span>{{ business_name.split()[1:]|join(' ') or business_name }}</span>
                 </a>
+                <form class="cl-header-search" method="get" action="{{ url_for('public_catalog') }}">
+                    <svg class="icon icon-sm cl-search-ico"><use href="#i-search"/></svg>
+                    <input type="search" name="q" value="{{ request.args.get('q', '') }}" placeholder="Search designs or code…" aria-label="Search designs">
+                    <a href="{{ url_for('search_by_image') }}" class="cl-search-tool" title="Find by Image" aria-label="Find by Image">
+                        <svg class="icon icon-sm"><use href="#i-camera"/></svg>
+                    </a>
+                    <a href="{{ url_for('public_scan') }}" class="cl-search-tool" title="Scan QR / Barcode" aria-label="Scan QR or Barcode">
+                        <svg class="icon icon-sm"><use href="#i-qr"/></svg>
+                    </a>
+                </form>
                 <nav class="public-nav" aria-label="Store navigation">
                     <a href="{{ url_for('public_catalog') }}" class="btn btn-secondary btn-sm {% if request.endpoint == 'public_catalog' %}is-active-nav{% endif %}">
                         <svg class="icon icon-sm"><use href="#i-gem"/></svg> Designs
@@ -200,6 +213,12 @@
                 </nav>
             </div>
         </header>
+        {% if cart_count and request.endpoint not in ['cart_view', 'order_confirmed'] %}
+        <a href="{{ url_for('cart_view') }}" class="cl-mobile-cart-bar">
+            <span><strong>{{ cart_count }}</strong> item{{ "" if cart_count == 1 else "s" }} in your cart</span>
+            <span>View Cart &rarr;</span>
+        </a>
+        {% endif %}
         <main class="main-area">
             <div class="main-inner">
                 {% block public_content %}{% endblock %}
