@@ -48,7 +48,7 @@
     <p class="field-hint" style="margin-bottom:16px;">
         For huge batches (100 MB &ndash; 300 GB+), upload your extracted design folders into <strong>JND Studio Cloud / Inbox</strong> in Google Drive, then click below.
     </p>
-    <form method="post" action="{{ url_for('design_sync_gdrive') }}" data-loading="Syncing…">
+    <form method="post" action="{{ url_for('design_sync_gdrive') }}" data-loading="Syncing…" id="gdriveSyncForm">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="btn btn-secondary">
             <svg class="icon"><use href="#i-upload"/></svg> Sync from Google Drive
@@ -59,6 +59,21 @@
 
 {% if results %}
 <div class="gold-divider"><span class="gold-divider-diamond"></span></div>
+{% if results.remaining %}
+<div class="panel" style="margin-bottom:16px; border-left:4px solid var(--gold); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+    <div>
+        <strong>{{ results.remaining }} more folder(s) waiting in Google Drive Inbox</strong>
+        <p class="field-hint" style="margin:4px 0 0;">Syncing next batch automatically in 2 seconds…</p>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('gdriveSyncForm').submit()">Sync Next Batch Now</button>
+</div>
+<script>
+setTimeout(function () {
+    var f = document.getElementById("gdriveSyncForm");
+    if (f) f.submit();
+}, 2000);
+</script>
+{% endif %}
 <div class="section-block">
     <div class="section-header">
         <h2 class="section-title">Import summary</h2>

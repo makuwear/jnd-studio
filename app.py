@@ -1575,16 +1575,65 @@ def create_app(test_config: dict | None = None) -> Flask:
                 "success",
             )
             return redirect(url_for("design_bulk_upload"))
-        folders = {
-            fkey: [(e["name"], e["size"], lambda fid=e["id"]: gdrive.download_by_id(fid)) for e in entries]
-            for fkey, entries in raw_folders.items()
+
+        db = get_db()
+        existing_rows = db.execute(
+            "SELECT name, weight_grams, width_mm FROM designs WHERE deleted_at IS NULL"
+        ).fetchall()
+        existing_keys = {
+            (r["name"].strip().lower(), round(float(r["weight_grams"]), 3), round(float(r["width_mm"]), 2))
+            for r in existing_rows
         }
-        imported, skipped = _import_folder_items(folders, folder_docs)
+
+        pending_folders: dict[str, list[tuple[str, int, callable]]] = {}
+        for fkey, entries in sorted(raw_folders.items()):
+            has_media = any(
+                Path(e["name"]).suffix.lower() in (ALLOWED_IMAGE_EXTENSIONS | ALLOWED_STL_EXTENSIONS)
+                for e in entries
+            )
+            if not has_media:
+                continue
+            parts = fkey.split("/")
+            folder_name = parts[-1]
+            extra_texts: list[str] = list(folder_docs.get(fkey, []))
+            extra_texts.extend(e["name"] for e in entries)
+            for depth in range(len(parts) - 1, 0, -1):
+                anc_key = "/".join(parts[:depth])
+                extra_texts.append(parts[depth - 1])
+                extra_texts.extend(folder_docs.get(anc_key, []))
+            try:
+                pname, pweight, pwidth = parse_design_folder_name(folder_name, extra_texts)
+                if (pname.strip().lower(), round(float(pweight), 3), round(float(pwidth), 2)) in existing_keys:
+                    continue
+            except Exception:
+                pass
+            pending_folders[fkey] = [
+                (e["name"], e["size"], lambda fid=e["id"]: gdrive.download_by_id(fid)) for e in entries
+            ]
+
+        if not pending_folders:
+            flash(
+                f"All folders in Google Drive are already synced ({len(existing_rows)} design(s) in catalog).",
+                "success",
+            )
+            return redirect(url_for("design_bulk_upload"))
+
+        batch_limit = 4
+        batch_items = list(pending_folders.items())[:batch_limit]
+        remaining = max(0, len(pending_folders) - len(batch_items))
+        imported, skipped = _import_folder_items(dict(batch_items), folder_docs)
+        gc.collect()
         if imported:
-            flash(f"Synced {len(imported)} design(s) from Google Drive.", "success")
+            msg = f"Synced {len(imported)} design(s) from Google Drive."
+            if remaining:
+                msg += f" {remaining} folder(s) remaining — continuing…"
+            flash(msg, "success")
         if skipped:
             flash(f"Skipped {len(skipped)} folder(s) from Google Drive. See details below.", "error")
-        return render_template("bulk_upload.html", results={"imported": imported, "skipped": skipped})
+        return render_template(
+            "bulk_upload.html",
+            results={"imported": imported, "skipped": skipped, "remaining": remaining},
+        )
 
     @app.route("/designs/bulk", methods=["GET", "POST"])
     @login_required
