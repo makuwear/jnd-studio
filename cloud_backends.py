@@ -132,6 +132,7 @@ class GDriveStorage:
         self._local = threading.local()
         self._root_name = root_name
         self._folders: dict[str, str] | None = None
+        self._all_folders_map: dict[str, list[str]] = {}
         self._file_id_cache: dict[tuple[str, str], str] = {}
         self._inbox_cache: tuple[dict[str, list[dict]], dict[str, list[str]]] | None = None
         self._inbox_cache_ts: float = 0.0
@@ -157,7 +158,11 @@ class GDriveStorage:
         q = f"name = '{safe_name}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false"
         if parent_id:
             q += f" and '{parent_id}' in parents"
-        res = self._service.files().list(q=q, spaces="drive", fields="files(id, name)", pageSize=1).execute()
+        res = (
+            self._service.files()
+            .list(q=q, spaces="drive", fields="files(id, name)", orderBy="createdTime asc", pageSize=1)
+            .execute()
+        )
         files = res.get("files", [])
         if files:
             return files[0]["id"]
@@ -180,13 +185,38 @@ class GDriveStorage:
                     }
         return self._folders[kind]
 
+    def _all_folder_ids(self, kind: str) -> list[str]:
+        if kind not in {"images", "stl", "inbox"}:
+            return [self._folder_id(kind)]
+        if kind not in self._all_folders_map:
+            root_id = self._folder_id("root")
+            target_name = "Inbox" if kind == "inbox" else kind
+            tok = self._access_token()
+            resp = requests.get(
+                "https://www.googleapis.com/drive/v3/files",
+                headers={"Authorization": f"Bearer {tok}"},
+                params={
+                    "q": f"name = '{target_name}' and '{root_id}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
+                    "spaces": "drive",
+                    "fields": "files(id)",
+                    "orderBy": "createdTime asc",
+                    "pageSize": 20,
+                },
+                timeout=20,
+            )
+            resp.raise_for_status()
+            ids = [f["id"] for f in resp.json().get("files", [])]
+            self._all_folders_map[kind] = ids or [self._folder_id(kind)]
+        return self._all_folders_map[kind]
+
     def _find_file_id(self, kind: str, filename: str) -> str | None:
         cached = self._file_id_cache.get((kind, filename))
         if cached:
             return cached
-        parent_id = self._folder_id(kind)
+        parent_ids = self._all_folder_ids(kind)
         safe_name = filename.replace("'", "\\'")
-        q = f"name = '{safe_name}' and '{parent_id}' in parents and trashed = false"
+        parent_clause = " or ".join(f"'{pid}' in parents" for pid in parent_ids)
+        q = f"name = '{safe_name}' and ({parent_clause}) and trashed = false"
         tok = self._access_token()
         resp = requests.get(
             "https://www.googleapis.com/drive/v3/files",

@@ -56,6 +56,7 @@ from backup_manager import build_full_backup_zip, run_versioned_backups
 from cloud_backends import GDriveStorage, PostgresDBWrapper, init_postgres_db
 from image_features import (
     compute_image_signature,
+    compute_query_signatures,
     generate_qr_png,
     generate_tags_pdf,
     process_design_images,
@@ -995,17 +996,23 @@ def create_app(test_config: dict | None = None) -> Flask:
             raw = f.read()
             try:
                 with Image.open(io.BytesIO(raw)) as im:
-                    im = ImageOps.exif_transpose(im).convert("RGB")
-                    q_phash, q_dhash, q_vec = compute_image_signature(im)
+                    q_sigs = compute_query_signatures(im)
             except Exception:
                 flash("Invalid image file. Please upload a PNG, JPG, or WEBP photo.", "error")
                 return render_template("search_image.html", exact_matches=[], similar_matches=[]), 400
 
             rows = get_db().execute("SELECT * FROM designs WHERE deleted_at IS NULL").fetchall()
             for r in rows:
-                is_exact, sim = score_similarity(q_phash, q_dhash, q_vec, r["phash"], r["dhash"], r["color_vec"])
-                entry = {"design": r, "score": sim}
-                if is_exact:
+                best_exact = False
+                best_sim = -1.0
+                for q_phash, q_dhash, q_vec in q_sigs:
+                    is_ex, sim = score_similarity(q_phash, q_dhash, q_vec, r["phash"], r["dhash"], r["color_vec"])
+                    if is_ex:
+                        best_exact = True
+                    if sim > best_sim:
+                        best_sim = sim
+                entry = {"design": r, "score": best_sim}
+                if best_exact:
                     exact_matches.append(entry)
                 else:
                     similar_matches.append(entry)

@@ -16,6 +16,40 @@ from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib import colors
 
 
+def _crop_foreground(rgb: Image.Image) -> Image.Image:
+    """Isolate the central jewellery subject from any background colour/table/pad."""
+    small = rgb.resize((160, 160), Image.Resampling.BILINEAR)
+    arr = np.asarray(small, dtype=np.float32)
+    border = np.concatenate(
+        [arr[:8, :, :].reshape(-1, 3), arr[-8:, :, :].reshape(-1, 3), arr[:, :8, :].reshape(-1, 3), arr[:, -8:, :].reshape(-1, 3)],
+        axis=0,
+    )
+    bg_med = np.median(border, axis=0)
+    dist = np.linalg.norm(arr - bg_med, axis=2)
+    mask = dist > max(22.0, float(np.percentile(dist, 55)))
+    ys, xs = np.where(mask)
+    if len(xs) < 40:
+        return rgb
+    w, h = rgb.size
+    x1 = max(0, int((xs.min() / 160.0 - 0.04) * w))
+    y1 = max(0, int((ys.min() / 160.0 - 0.04) * h))
+    x2 = min(w, int((xs.max() / 160.0 + 0.04) * w))
+    y2 = min(h, int((ys.max() / 160.0 + 0.04) * h))
+    if (x2 - x1) < w * 0.15 or (y2 - y1) < h * 0.15:
+        return rgb
+    return rgb.crop((x1, y1, x2, y2))
+
+
+def compute_query_signatures(img: Image.Image) -> list[tuple[str, str, str]]:
+    """Generate signatures across foreground-isolated, center-cropped, full, and mirrored views."""
+    rgb = ImageOps.exif_transpose(img).convert("RGB")
+    fg = _crop_foreground(rgb)
+    w, h = rgb.size
+    center = rgb.crop((int(w * 0.15), int(h * 0.15), int(w * 0.85), int(h * 0.85)))
+    views = [fg, center, rgb, ImageOps.mirror(fg)]
+    return [compute_image_signature(v) for v in views]
+
+
 def compute_image_signature(img: Image.Image) -> tuple[str, str, str]:
     """Compute (phash_hex, dhash_hex, hsv_vector_json) using lightweight CPU math."""
     rgb = img.convert("RGB")
