@@ -45,32 +45,32 @@
    1. Tokens
    ========================================================================== */
 :root {
-    --ivory: #F8FCF9;
+    --ivory: #FAF8FC;
     --paper: #FFFFFF;
-    --cream: #EAF7EF;
-    --ink: #13221B;
-    --ink-soft: #546E61;
-    --line: #D8EDE0;
-    --line-strong: #B8DCC7;
+    --cream: #F4EFFA;
+    --ink: #231535;
+    --ink-soft: #6E637A;
+    --line: #EAE3F2;
+    --line-strong: #D8CCE8;
 
-    --gold: #22A06B;
-    --gold-deep: #17784F;
-    --gold-tint: #DFF5E8;
+    --gold: #4F3267;
+    --gold-deep: #3B2350;
+    --gold-tint: #F3ECF9;
 
-    --pastel-rose: #FFE4EC;
-    --pastel-peach: #FFECDC;
-    --pastel-butter: #FFF6D6;
-    --pastel-mint: #DFF5E8;
-    --pastel-sky: #E0F0FF;
-    --pastel-lavender: #EFE8FF;
-    --pastel-spectrum: linear-gradient(90deg, #FF9EBB 0%, #FFB88C 20%, #FFE07D 40%, #7CE0B0 60%, #8AC8FF 80%, #C2A8FF 100%);
+    --pastel-rose: #FCE8F3;
+    --pastel-peach: #FDF0EA;
+    --pastel-butter: #FBF6E2;
+    --pastel-mint: #EAF6F1;
+    --pastel-sky: #EDF2FC;
+    --pastel-lavender: #F3ECF9;
+    --pastel-spectrum: linear-gradient(90deg, #DE57E5 0%, #8863FB 50%, #4F3267 100%);
 
-    --emerald: #22A06B;
-    --emerald-tint: #DFF5E8;
-    --ruby: #C94040;
-    --ruby-tint: #FDECEC;
-    --sapphire: #2F6DB3;
-    --sapphire-tint: #E8F2FC;
+    --emerald: #4F3267;
+    --emerald-tint: #F3ECF9;
+    --ruby: #C93B5B;
+    --ruby-tint: #FDF0F3;
+    --sapphire: #5B4B8A;
+    --sapphire-tint: #F1EEF9;
 
     --font-display: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -96,8 +96,8 @@
     --r-tile: 10px;
     --r-pill: 999px;
 
-    --shadow-hover: 0 1px 2px rgba(19, 34, 27, 0.05), 0 8px 24px rgba(19, 34, 27, 0.08);
-    --shadow-float: 0 4px 16px rgba(19, 34, 27, 0.10), 0 12px 32px rgba(19, 34, 27, 0.08);
+    --shadow-hover: 0 2px 6px rgba(79, 50, 103, 0.06), 0 10px 24px rgba(79, 50, 103, 0.10);
+    --shadow-float: 0 4px 16px rgba(79, 50, 103, 0.14), 0 12px 32px rgba(79, 50, 103, 0.10);
 
     --sidebar-w: 248px;
     --sidebar-rail: 68px;
@@ -200,7 +200,7 @@ img {
     width: 100%;
     height: 100%;
     border-radius: 5px;
-    background: linear-gradient(160deg, #163024 0%, #0E1F17 100%);
+    background: linear-gradient(160deg, #4F3267 0%, #341E47 100%);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -208,7 +208,7 @@ img {
     font-weight: 800;
     font-size: 13px;
     letter-spacing: 0.08em;
-    color: #F4DA8A;
+    color: #F6DFA0;
     line-height: 1;
 }
 
@@ -712,10 +712,10 @@ body.sidebar-collapsed .nav-item {
     padding: var(--s-3) var(--s-4);
 }
 
-.stat-tile:nth-child(1) { border-top-color: #8FD3B0; }
-.stat-tile:nth-child(2) { border-top-color: #9CC7F0; }
-.stat-tile:nth-child(3) { border-top-color: #BFB0EB; }
-.stat-tile:nth-child(4) { border-top-color: #F2BFA0; }
+.stat-tile:nth-child(1) { border-top-color: #DE57E5; }
+.stat-tile:nth-child(2) { border-top-color: #8863FB; }
+.stat-tile:nth-child(3) { border-top-color: #4F3267; }
+.stat-tile:nth-child(4) { border-top-color: #D4AF37; }
 
 .stat-label {
     font-size: var(--t-12);

@@ -1,7 +1,10 @@
 import io
 import os
 import re
+import tempfile
+import threading
 from pathlib import Path
+import requests
 
 try:
     import psycopg
@@ -11,10 +14,12 @@ except ImportError:  # pragma: no cover
     dict_row = None
 
 try:
+    from google.auth.transport.requests import Request as GoogleAuthRequest
     from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build
     from googleapiclient.http import MediaIoBaseDownload, MediaIoBaseUpload
 except ImportError:  # pragma: no cover
+    GoogleAuthRequest = None
     Credentials = None
     build = None
     MediaIoBaseDownload = None
@@ -122,9 +127,27 @@ class GDriveStorage:
             client_secret=client_secret,
             scopes=self.SCOPES,
         )
-        self._service = build("drive", "v3", credentials=self._creds, cache_discovery=False)
+        self._lock = threading.Lock()
+        self._local = threading.local()
         self._root_name = root_name
         self._folders: dict[str, str] | None = None
+        self._file_id_cache: dict[tuple[str, str], str] = {}
+        self._img_cache_dir = Path(tempfile.gettempdir()) / "jnd_img_cache"
+        self._img_cache_dir.mkdir(parents=True, exist_ok=True)
+
+    @property
+    def _service(self):
+        svc = getattr(self._local, "service", None)
+        if svc is None:
+            svc = build("drive", "v3", credentials=self._creds, cache_discovery=False)
+            self._local.service = svc
+        return svc
+
+    def _access_token(self) -> str:
+        with self._lock:
+            if not self._creds.valid or not self._creds.token:
+                self._creds.refresh(GoogleAuthRequest())
+            return self._creds.token
 
     def _ensure_folder(self, name: str, parent_id: str | None = None) -> str:
         safe_name = name.replace("'", "\\'")
@@ -143,51 +166,96 @@ class GDriveStorage:
 
     def _folder_id(self, kind: str) -> str:
         if self._folders is None:
-            root_id = os.environ.get("GDRIVE_ROOT_FOLDER_ID") or self._ensure_folder(self._root_name)
-            self._folders = {
-                "root": root_id,
-                "images": self._ensure_folder("images", root_id),
-                "stl": self._ensure_folder("stl", root_id),
-                "inbox": self._ensure_folder("Inbox", root_id),
-            }
+            with self._lock:
+                if self._folders is None:
+                    root_id = os.environ.get("GDRIVE_ROOT_FOLDER_ID") or self._ensure_folder(self._root_name)
+                    self._folders = {
+                        "root": root_id,
+                        "images": self._ensure_folder("images", root_id),
+                        "stl": self._ensure_folder("stl", root_id),
+                        "inbox": self._ensure_folder("Inbox", root_id),
+                    }
         return self._folders[kind]
 
     def _find_file_id(self, kind: str, filename: str) -> str | None:
+        cached = self._file_id_cache.get((kind, filename))
+        if cached:
+            return cached
         parent_id = self._folder_id(kind)
         safe_name = filename.replace("'", "\\'")
         q = f"name = '{safe_name}' and '{parent_id}' in parents and trashed = false"
-        res = self._service.files().list(q=q, spaces="drive", fields="files(id)", pageSize=1).execute()
-        files = res.get("files", [])
-        return files[0]["id"] if files else None
+        tok = self._access_token()
+        resp = requests.get(
+            "https://www.googleapis.com/drive/v3/files",
+            headers={"Authorization": f"Bearer {tok}"},
+            params={"q": q, "spaces": "drive", "fields": "files(id)", "pageSize": 1},
+            timeout=20,
+        )
+        resp.raise_for_status()
+        files = resp.json().get("files", [])
+        if files:
+            self._file_id_cache[(kind, filename)] = files[0]["id"]
+            return files[0]["id"]
+        return None
 
     def save_bytes(self, kind: str, filename: str, data: bytes, mime_type: str = "application/octet-stream") -> None:
         parent_id = self._folder_id(kind)
         media = MediaIoBaseUpload(io.BytesIO(data), mimetype=mime_type, resumable=len(data) > 5 * 1024 * 1024)
-        self._service.files().create(
+        created = self._service.files().create(
             body={"name": filename, "parents": [parent_id]},
             media_body=media,
             fields="id",
         ).execute()
+        if created and created.get("id"):
+            self._file_id_cache[(kind, filename)] = created["id"]
+        if kind == "images":
+            try:
+                (self._img_cache_dir / filename).write_bytes(data)
+            except Exception:
+                pass
 
     def read_bytes(self, kind: str, filename: str) -> bytes | None:
+        if kind == "images":
+            cache_path = self._img_cache_dir / filename
+            if cache_path.exists():
+                try:
+                    return cache_path.read_bytes()
+                except Exception:
+                    pass
         file_id = self._find_file_id(kind, filename)
         if not file_id:
             return None
-        return self.download_by_id(file_id)
+        data = self.download_by_id(file_id)
+        if kind == "images" and data:
+            try:
+                tmp = self._img_cache_dir / f".tmp_{os.getpid()}_{threading.get_ident()}_{filename}"
+                tmp.write_bytes(data)
+                tmp.replace(self._img_cache_dir / filename)
+            except Exception:
+                pass
+        return data
 
     def delete_file(self, kind: str, filename: str) -> None:
+        self._file_id_cache.pop((kind, filename), None)
+        if kind == "images":
+            try:
+                (self._img_cache_dir / filename).unlink(missing_ok=True)
+            except Exception:
+                pass
         file_id = self._find_file_id(kind, filename)
         if file_id:
             self.delete_by_id(file_id)
 
     def download_by_id(self, file_id: str) -> bytes:
-        req = self._service.files().get_media(fileId=file_id)
-        buf = io.BytesIO()
-        downloader = MediaIoBaseDownload(buf, req)
-        done = False
-        while not done:
-            _, done = downloader.next_chunk()
-        return buf.getvalue()
+        tok = self._access_token()
+        resp = requests.get(
+            f"https://www.googleapis.com/drive/v3/files/{file_id}",
+            headers={"Authorization": f"Bearer {tok}"},
+            params={"alt": "media"},
+            timeout=120,
+        )
+        resp.raise_for_status()
+        return resp.content
 
     def delete_by_id(self, file_id: str) -> None:
         try:
