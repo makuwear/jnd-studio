@@ -1,4 +1,5 @@
 import functools
+import gc
 import io
 import os
 import re
@@ -1587,8 +1588,14 @@ def create_app(test_config: dict | None = None) -> Flask:
             for r in existing_rows
         }
 
+        processed_fkeys: set[str] = app.config.setdefault("_GDRIVE_PROCESSED_FKEYS", set())
+        if request.form.get("reset") == "1":
+            processed_fkeys.clear()
+
         pending_folders: dict[str, list[tuple[str, int, callable]]] = {}
         for fkey, entries in sorted(raw_folders.items()):
+            if fkey in processed_fkeys:
+                continue
             has_media = any(
                 Path(e["name"]).suffix.lower() in (ALLOWED_IMAGE_EXTENSIONS | ALLOWED_STL_EXTENSIONS)
                 for e in entries
@@ -1606,6 +1613,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             try:
                 pname, pweight, pwidth = parse_design_folder_name(folder_name, extra_texts)
                 if (pname.strip().lower(), round(float(pweight), 3), round(float(pwidth), 2)) in existing_keys:
+                    processed_fkeys.add(fkey)
                     continue
             except Exception:
                 pass
@@ -1614,8 +1622,9 @@ def create_app(test_config: dict | None = None) -> Flask:
             ]
 
         if not pending_folders:
+            processed_fkeys.clear()
             flash(
-                f"All folders in Google Drive are already synced ({len(existing_rows)} design(s) in catalog).",
+                f"All folders in Google Drive are synced ({len(existing_rows)} design(s) in catalog).",
                 "success",
             )
             return redirect(url_for("design_bulk_upload"))
@@ -1629,7 +1638,8 @@ def create_app(test_config: dict | None = None) -> Flask:
         skipped: list[dict] = []
         multi_stl_batch: dict[str, list[tuple[str, int, callable]]] = {}
         for fkey, _entries_callables in batch_items:
-            raw_entries = raw_folders[fkey]
+            processed_fkeys.add(fkey)
+            raw_entries = list(raw_folders[fkey])
             parts = fkey.split("/")
             folder_name = parts[-1]
             extra_texts: list[str] = list(folder_docs.get(fkey, []))
@@ -1648,8 +1658,18 @@ def create_app(test_config: dict | None = None) -> Flask:
                 elif ext in ALLOWED_STL_EXTENSIONS:
                     stl_entries_meta.append(e)
 
+            # If subfolder has image(s) but no STL, check immediate parent folder for STL(s)
+            if img_entry and not stl_entries_meta and len(parts) > 1:
+                parent_fkey = "/".join(parts[:-1])
+                for pe in sorted(raw_folders.get(parent_fkey, []), key=lambda x: x["name"].lower()):
+                    if Path(pe["name"]).suffix.lower() in ALLOWED_STL_EXTENSIONS:
+                        stl_entries_meta.append(pe)
+
             if len(stl_entries_meta) > 1:
-                multi_stl_batch[fkey] = _entries_callables
+                multi_stl_batch[fkey] = [
+                    (e["name"], e["size"], lambda fid=e["id"]: gdrive.download_by_id(fid))
+                    for e in ([img_entry] + stl_entries_meta if img_entry else stl_entries_meta)
+                ]
                 continue
 
             created_files: list[Path] = []
