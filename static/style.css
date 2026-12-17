@@ -1882,6 +1882,11 @@ tbody tr:last-child td {
 
     .public-header-inner {
         gap: var(--s-2);
+        justify-content: center;
+    }
+
+    .public-header .mobile-brand {
+        margin: 0 auto;
     }
 
     .public-nav {
