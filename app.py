@@ -2339,17 +2339,28 @@ def create_app(test_config: dict | None = None) -> Flask:
         if not row or not row["stl_filename"]:
             abort(404)
 
-        stl_bytes = _read_media_bytes("stl", row["stl_filename"])
-        if stl_bytes is None:
-            abort(404)
-
         if row["stl_filename"].lower().endswith(".zip"):
             download_name = secure_filename(f"{row['design_name']}_STL.zip") or row["original_stl_name"]
             mime = "application/zip"
         else:
             download_name = secure_filename(f"{row['design_name']}.stl") or row["original_stl_name"]
             mime = "application/octet-stream"
-        return send_file(io.BytesIO(stl_bytes), mimetype=mime, as_attachment=True, download_name=download_name)
+
+        local_path = Path(app.config["STL_DIR"]) / row["stl_filename"]
+        if local_path.exists():
+            return send_file(local_path, mimetype=mime, as_attachment=True, download_name=download_name)
+
+        if gdrive is not None:
+            gen = gdrive.iter_chunks("stl", row["stl_filename"])
+            if gen is None:
+                abort(404)
+            return Response(
+                gen,
+                mimetype=mime,
+                headers={"Content-Disposition": f'attachment; filename="{download_name}"'},
+            )
+
+        abort(404)
 
     @app.route("/orders/<int:order_id>/stl.zip")
     @login_required
@@ -2373,36 +2384,43 @@ def create_app(test_config: dict | None = None) -> Flask:
             flash("No designs in this order to download.", "error")
             return redirect(url_for("order_detail", order_id=order_id))
 
-        zip_buf = tempfile.SpooledTemporaryFile(max_size=16 * 1024 * 1024)
+        zip_buf = tempfile.SpooledTemporaryFile(max_size=4 * 1024 * 1024)
         used_names: set[str] = set()
-        with zipfile.ZipFile(zip_buf, "w", compression=zipfile.ZIP_STORED) as zf:
-            for row in rows:
-                src_bytes = _read_media_bytes("stl", row["stl_filename"])
-                if src_bytes is None:
-                    continue
-                base = secure_filename(row["design_name"]) or Path(row["original_stl_name"]).stem or "design"
-                if row["stl_filename"].lower().endswith(".zip"):
-                    with zipfile.ZipFile(io.BytesIO(src_bytes), "r") as part_zf:
-                        for part_info in part_zf.infolist():
-                            if part_info.is_dir():
-                                continue
-                            part_stem = secure_filename(Path(part_info.filename).stem) or base
-                            candidate = f"{part_stem}.stl"
-                            counter = 2
-                            while candidate.lower() in used_names:
-                                candidate = f"{part_stem}_{counter}.stl"
-                                counter += 1
-                            used_names.add(candidate.lower())
-                            zf.writestr(candidate, part_zf.read(part_info))
-                else:
-                    candidate = f"{base}.stl"
-                    counter = 2
-                    while candidate.lower() in used_names:
-                        candidate = f"{base}_{counter}.stl"
-                        counter += 1
-                    used_names.add(candidate.lower())
-                    zf.writestr(candidate, src_bytes)
-                src_bytes = None
+        with tempfile.TemporaryDirectory() as tmp_dl:
+            with zipfile.ZipFile(zip_buf, "w", compression=zipfile.ZIP_STORED) as zf:
+                for row in rows:
+                    local_path = Path(app.config["STL_DIR"]) / row["stl_filename"]
+                    src_file = local_path
+                    if not src_file.exists() and gdrive is not None:
+                        tmp_target = Path(tmp_dl) / row["stl_filename"]
+                        if not gdrive.stream_to_file("stl", row["stl_filename"], tmp_target):
+                            continue
+                        src_file = tmp_target
+                    if not src_file.exists():
+                        continue
+
+                    base = secure_filename(row["design_name"]) or Path(row["original_stl_name"]).stem or "design"
+                    if row["stl_filename"].lower().endswith(".zip"):
+                        with zipfile.ZipFile(src_file, "r") as part_zf:
+                            for part_info in part_zf.infolist():
+                                if part_info.is_dir():
+                                    continue
+                                part_stem = secure_filename(Path(part_info.filename).stem) or base
+                                candidate = f"{part_stem}.stl"
+                                counter = 2
+                                while candidate.lower() in used_names:
+                                    candidate = f"{part_stem}_{counter}.stl"
+                                    counter += 1
+                                used_names.add(candidate.lower())
+                                zf.writestr(candidate, part_zf.read(part_info))
+                    else:
+                        candidate = f"{base}.stl"
+                        counter = 2
+                        while candidate.lower() in used_names:
+                            candidate = f"{base}_{counter}.stl"
+                            counter += 1
+                        used_names.add(candidate.lower())
+                        zf.write(src_file, arcname=candidate)
 
         zip_buf.seek(0)
         zip_name = secure_filename(f"{order['order_number']}_stl.zip") or "order_stl.zip"

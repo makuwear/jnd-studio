@@ -290,6 +290,51 @@ class GDriveStorage:
         resp.raise_for_status()
         return resp.content
 
+    def stream_to_file(self, kind: str, filename: str, dest_path: Path) -> bool:
+        """Stream a large file (e.g. 200 MB STL) directly to disk in 1 MB chunks (zero RAM spike)."""
+        file_id = self._find_file_id(kind, filename)
+        if not file_id:
+            return False
+        tok = self._access_token()
+        with requests.get(
+            f"https://www.googleapis.com/drive/v3/files/{file_id}",
+            headers={"Authorization": f"Bearer {tok}"},
+            params={"alt": "media"},
+            stream=True,
+            timeout=180,
+        ) as resp:
+            resp.raise_for_status()
+            with open(dest_path, "wb") as fh:
+                for chunk in resp.iter_content(chunk_size=1024 * 1024):
+                    if chunk:
+                        fh.write(chunk)
+        return True
+
+    def iter_chunks(self, kind: str, filename: str, chunk_size: int = 1024 * 1024):
+        """Yield 1 MB chunks directly from Google Drive to HTTP response (zero RAM buffering)."""
+        file_id = self._find_file_id(kind, filename)
+        if not file_id:
+            return None
+        tok = self._access_token()
+        resp = requests.get(
+            f"https://www.googleapis.com/drive/v3/files/{file_id}",
+            headers={"Authorization": f"Bearer {tok}"},
+            params={"alt": "media"},
+            stream=True,
+            timeout=180,
+        )
+        resp.raise_for_status()
+
+        def _gen():
+            try:
+                for chunk in resp.iter_content(chunk_size=chunk_size):
+                    if chunk:
+                        yield chunk
+            finally:
+                resp.close()
+
+        return _gen()
+
     def delete_by_id(self, file_id: str) -> None:
         try:
             self._service.files().delete(fileId=file_id).execute()
