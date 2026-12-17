@@ -3,6 +3,7 @@ import os
 import re
 import tempfile
 import threading
+import time
 from pathlib import Path
 import requests
 
@@ -132,6 +133,8 @@ class GDriveStorage:
         self._root_name = root_name
         self._folders: dict[str, str] | None = None
         self._file_id_cache: dict[tuple[str, str], str] = {}
+        self._inbox_cache: tuple[dict[str, list[dict]], dict[str, list[str]]] | None = None
+        self._inbox_cache_ts: float = 0.0
         self._img_cache_dir = Path(tempfile.gettempdir()) / "jnd_img_cache"
         self._img_cache_dir.mkdir(parents=True, exist_ok=True)
 
@@ -263,64 +266,99 @@ class GDriveStorage:
         except Exception:
             pass
 
-    def walk_inbox(self) -> tuple[dict[str, list[dict]], dict[str, list[str]]]:
-        """Recursively list design folders inside all JND Studio Cloud/Inbox folders (or custom subfolders of root)."""
-        root_id = self._folder_id("root")
-        inbox_res = (
-            self._service.files()
-            .list(
-                q=f"name = 'Inbox' and '{root_id}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
-                spaces="drive",
-                fields="files(id, name)",
-                pageSize=20,
-            )
-            .execute()
+    def copy_to_folder(self, file_id: str, kind: str, new_filename: str) -> str:
+        """Server-side copy inside Google Drive (zero download/upload bandwidth and zero RAM)."""
+        parent_id = self._folder_id(kind)
+        tok = self._access_token()
+        resp = requests.post(
+            f"https://www.googleapis.com/drive/v3/files/{file_id}/copy",
+            headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"},
+            json={"name": new_filename, "parents": [parent_id]},
+            timeout=30,
         )
-        inbox_ids = [f["id"] for f in inbox_res.get("files", [])] or [self._folder_id("inbox")]
+        resp.raise_for_status()
+        new_id = resp.json().get("id", "")
+        if new_id:
+            self._file_id_cache[(kind, new_filename)] = new_id
+        return new_id
+
+    def walk_inbox(self, force: bool = False) -> tuple[dict[str, list[dict]], dict[str, list[str]]]:
+        """Fast bulk listing of design folders inside all JND Studio Cloud/Inbox folders (cached 180s)."""
+        now = time.time()
+        if not force and self._inbox_cache is not None and (now - self._inbox_cache_ts) < 180:
+            return self._inbox_cache
+        root_id = self._folder_id("root")
+        tok = self._access_token()
+        hdr = {"Authorization": f"Bearer {tok}"}
+
+        all_items: list[dict] = []
+        page_token = None
+        while True:
+            params: dict[str, str | int] = {
+                "q": "trashed = false",
+                "spaces": "drive",
+                "fields": "nextPageToken, files(id, name, mimeType, size, parents)",
+                "pageSize": 1000,
+            }
+            if page_token:
+                params["pageToken"] = page_token
+            res = requests.get("https://www.googleapis.com/drive/v3/files", headers=hdr, params=params, timeout=30)
+            if res.status_code == 401:
+                tok = self._access_token()
+                hdr = {"Authorization": f"Bearer {tok}"}
+                res = requests.get("https://www.googleapis.com/drive/v3/files", headers=hdr, params=params, timeout=30)
+            res.raise_for_status()
+            data = res.json()
+            all_items.extend(data.get("files", []))
+            page_token = data.get("nextPageToken")
+            if not page_token:
+                break
+
+        children: dict[str, list[dict]] = {}
+        inbox_ids: list[str] = []
+        for it in all_items:
+            for pid in it.get("parents") or []:
+                children.setdefault(pid, []).append(it)
+                if (
+                    pid == root_id
+                    and it.get("mimeType") == "application/vnd.google-apps.folder"
+                    and (it.get("name") or "").strip().lower() == "inbox"
+                ):
+                    inbox_ids.append(it["id"])
+        if not inbox_ids:
+            inbox_ids = [self._folder_id("inbox")]
+
         folders: dict[str, list[dict]] = {}
         folder_docs: dict[str, list[str]] = {}
 
-        def _walk(parent_id: str, prefix: str, skip_system: bool = False) -> None:
-            page_token = None
-            while True:
-                res = (
-                    self._service.files()
-                    .list(
-                        q=f"'{parent_id}' in parents and trashed = false",
-                        spaces="drive",
-                        fields="nextPageToken, files(id, name, mimeType, size)",
-                        pageSize=200,
-                        pageToken=page_token,
-                    )
-                    .execute()
-                )
-                for item in res.get("files", []):
-                    name = item["name"]
-                    if name.startswith(".") or name.lower() in {"thumbs.db", "desktop.ini"}:
-                        continue
-                    if skip_system and name.lower() in {"images", "stl", "inbox"}:
-                        continue
-                    if item["mimeType"] == "application/vnd.google-apps.folder":
-                        sub_prefix = f"{prefix}/{name}" if prefix else name
-                        _walk(item["id"], sub_prefix, False)
-                    elif prefix:
-                        ext = Path(name).suffix.lower()
-                        if ext in {".pdf", ".txt"}:
-                            folder_docs.setdefault(prefix, []).append(name)
-                        else:
-                            folders.setdefault(prefix, []).append(
-                                {
-                                    "id": item["id"],
-                                    "name": name,
-                                    "size": int(item.get("size") or 0),
-                                }
-                            )
-                page_token = res.get("nextPageToken")
-                if not page_token:
-                    break
+        def _walk_mem(parent_id: str, prefix: str, skip_system: bool = False) -> None:
+            for item in children.get(parent_id, []):
+                name = item["name"]
+                if name.startswith(".") or name.lower() in {"thumbs.db", "desktop.ini"}:
+                    continue
+                if skip_system and name.lower() in {"images", "stl", "inbox"}:
+                    continue
+                if item.get("mimeType") == "application/vnd.google-apps.folder":
+                    sub_prefix = f"{prefix}/{name}" if prefix else name
+                    _walk_mem(item["id"], sub_prefix, False)
+                elif prefix:
+                    ext = Path(name).suffix.lower()
+                    if ext in {".pdf", ".txt"}:
+                        folder_docs.setdefault(prefix, []).append(name)
+                    else:
+                        folders.setdefault(prefix, []).append(
+                            {
+                                "id": item["id"],
+                                "name": name,
+                                "size": int(item.get("size") or 0),
+                            }
+                        )
 
         for iid in inbox_ids:
-            _walk(iid, "", False)
+            _walk_mem(iid, "", False)
         if not folders:
-            _walk(root_id, "", True)
+            _walk_mem(root_id, "", True)
+        if folders:
+            self._inbox_cache = (folders, folder_docs)
+            self._inbox_cache_ts = time.time()
         return folders, folder_docs

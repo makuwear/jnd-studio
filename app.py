@@ -1620,10 +1620,88 @@ def create_app(test_config: dict | None = None) -> Flask:
             )
             return redirect(url_for("design_bulk_upload"))
 
-        batch_limit = 1
+        batch_limit = 5
         batch_items = list(pending_folders.items())[:batch_limit]
         remaining = max(0, len(pending_folders) - len(batch_items))
-        imported, skipped = _import_folder_items(dict(batch_items), folder_docs)
+
+        # Fast path: for folders with 1 STL file, copy the STL server-side in Google Drive (0 MB RAM, 0.2s)
+        imported: list[dict] = []
+        skipped: list[dict] = []
+        multi_stl_batch: dict[str, list[tuple[str, int, callable]]] = {}
+        for fkey, _entries_callables in batch_items:
+            raw_entries = raw_folders[fkey]
+            parts = fkey.split("/")
+            folder_name = parts[-1]
+            extra_texts: list[str] = list(folder_docs.get(fkey, []))
+            extra_texts.extend(e["name"] for e in raw_entries)
+            for depth in range(len(parts) - 1, 0, -1):
+                anc_key = "/".join(parts[:depth])
+                extra_texts.append(parts[depth - 1])
+                extra_texts.extend(folder_docs.get(anc_key, []))
+
+            img_entry = None
+            stl_entries_meta = []
+            for e in sorted(raw_entries, key=lambda x: x["name"].lower()):
+                ext = Path(e["name"]).suffix.lower()
+                if ext in ALLOWED_IMAGE_EXTENSIONS and img_entry is None:
+                    img_entry = e
+                elif ext in ALLOWED_STL_EXTENSIONS:
+                    stl_entries_meta.append(e)
+
+            if len(stl_entries_meta) > 1:
+                multi_stl_batch[fkey] = _entries_callables
+                continue
+
+            created_files: list[Path] = []
+            try:
+                name, weight, width = parse_design_folder_name(folder_name, extra_texts)
+                if not img_entry:
+                    raise ValueError("No design image (PNG/JPG/WEBP) found in folder.")
+                if not stl_entries_meta:
+                    raise ValueError("No .stl file found in folder.")
+                if img_entry["size"] > MAX_UPLOAD_BYTES or stl_entries_meta[0]["size"] > MAX_UPLOAD_BYTES:
+                    raise ValueError("File inside folder exceeds 2 GB limit.")
+
+                img_bytes = gdrive.download_by_id(img_entry["id"])
+                bundle = _save_design_bundle(img_bytes, Path(img_entry["name"]).suffix, [])
+                created_files = bundle["created_files"]
+
+                stl_uuid = f"{uuid.uuid4().hex}.stl"
+                gdrive.copy_to_folder(stl_entries_meta[0]["id"], "stl", stl_uuid)
+                orig_stl_name = secure_filename(Path(stl_entries_meta[0]["name"]).name) or "model.stl"
+
+                cur = db.execute(
+                    """
+                    INSERT INTO designs (
+                        name, weight_grams, width_mm, image_filename, stl_filename,
+                        original_stl_name, code, phash, dhash, color_vec,
+                        webp_filename, thumb_webp_filename, original_image_filename, uploaded_by
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        name, weight, width, bundle["image_filename"], stl_uuid,
+                        orig_stl_name, f"TMP-{uuid.uuid4().hex[:8]}",
+                        bundle["phash"], bundle["dhash"], bundle["color_vec"],
+                        bundle["webp_filename"], bundle["thumb_webp_filename"],
+                        bundle["original_image_filename"], session.get("actor_name", "admin"),
+                    ),
+                )
+                did = cur.lastrowid
+                code = f"JND-{did:04d}"
+                db.execute("UPDATE designs SET code = ? WHERE id = ?", (code, did))
+                db.commit()
+                imported.append({"name": name, "weight": weight, "width": width, "code": code})
+            except Exception as exc:
+                for f in created_files:
+                    _remove_file_quietly(f)
+                skipped.append({"folder": folder_name, "reason": str(exc)})
+
+        if multi_stl_batch:
+            m_imp, m_skip = _import_folder_items(multi_stl_batch, folder_docs)
+            imported.extend(m_imp)
+            skipped.extend(m_skip)
+
         gc.collect()
         if imported:
             msg = f"Synced {len(imported)} design(s) from Google Drive."
