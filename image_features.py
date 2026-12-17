@@ -40,13 +40,37 @@ def _crop_foreground(rgb: Image.Image) -> Image.Image:
     return rgb.crop((x1, y1, x2, y2))
 
 
+def _pad_on_white(img: Image.Image) -> Image.Image:
+    """Place cropped jewellery subject on a clean white square canvas matching studio renders."""
+    w, h = img.size
+    side = max(w, h)
+    pad = max(8, int(side * 0.08))
+    canvas = Image.new("RGB", (side + pad * 2, side + pad * 2), (255, 255, 255))
+    canvas.paste(img, (pad + (side - w) // 2, pad + (side - h) // 2))
+    return canvas
+
+
 def compute_query_signatures(img: Image.Image) -> list[tuple[str, str, str]]:
-    """Generate signatures across foreground-isolated, center-cropped, full, and mirrored views."""
+    """Generate signatures across white-padded foreground, multi-crop, rotated, and mirrored views."""
     rgb = ImageOps.exif_transpose(img).convert("RGB")
     fg = _crop_foreground(rgb)
+    fg_white = _pad_on_white(fg)
     w, h = rgb.size
-    center = rgb.crop((int(w * 0.15), int(h * 0.15), int(w * 0.85), int(h * 0.85)))
-    views = [fg, center, rgb, ImageOps.mirror(fg)]
+    center65 = _pad_on_white(rgb.crop((int(w * 0.17), int(h * 0.17), int(w * 0.83), int(h * 0.83))))
+    center50 = _pad_on_white(rgb.crop((int(w * 0.25), int(h * 0.25), int(w * 0.75), int(h * 0.75))))
+    views = [
+        fg_white,
+        fg,
+        center65,
+        center50,
+        rgb,
+        ImageOps.mirror(fg_white),
+        fg_white.rotate(90, expand=True, fillcolor=(255, 255, 255)),
+        fg_white.rotate(180, expand=True, fillcolor=(255, 255, 255)),
+        fg_white.rotate(270, expand=True, fillcolor=(255, 255, 255)),
+        fg_white.rotate(10, expand=False, fillcolor=(255, 255, 255)),
+        fg_white.rotate(-10, expand=False, fillcolor=(255, 255, 255)),
+    ]
     return [compute_image_signature(v) for v in views]
 
 
@@ -92,7 +116,6 @@ def score_similarity(
         return False, 0.0
 
     avg_dist = (p_dist + d_dist) / 2.0
-    is_exact = p_dist <= 6 or avg_dist <= 6.0
     hash_sim = max(0.0, 1.0 - (avg_dist / 32.0))
 
     vec_sim = 0.0
@@ -106,6 +129,7 @@ def score_similarity(
             vec_sim = 0.0
 
     combined = round((0.65 * hash_sim + 0.35 * vec_sim) * 100.0, 1)
+    is_exact = p_dist <= 8 or avg_dist <= 8.5 or (avg_dist <= 11.0 and combined >= 72.0)
     return is_exact, combined
 
 
