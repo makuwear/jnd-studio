@@ -1620,7 +1620,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             )
             return redirect(url_for("design_bulk_upload"))
 
-        batch_limit = 4
+        batch_limit = 1
         batch_items = list(pending_folders.items())[:batch_limit]
         remaining = max(0, len(pending_folders) - len(batch_items))
         imported, skipped = _import_folder_items(dict(batch_items), folder_docs)
