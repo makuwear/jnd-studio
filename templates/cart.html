@@ -30,7 +30,7 @@
                 {% set d = it.design %}
                 {% set simg = d.thumb_webp_filename or d.webp_filename or d.image_filename %}
                 <tr>
-                    <td><img class="thumb-sm" src="{{ url_for('serve_public_image', filename=simg) }}" alt="{{ d.name }}"></td>
+                    <td><img class="thumb-cart" data-lightbox data-fullsrc="{{ url_for('serve_public_image', filename=d.webp_filename or d.image_filename) }}" src="{{ url_for('serve_public_image', filename=simg) }}" alt="{{ d.name }}"></td>
                     <td><strong>{{ d.name }}</strong> <span class="text-soft">({{ d.code }})</span></td>
                     <td class="num-col">{{ "%.2f"|format(d.weight_grams) }} g</td>
                     <td>

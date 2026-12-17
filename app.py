@@ -936,8 +936,8 @@ def create_app(test_config: dict | None = None) -> Flask:
         if data is None:
             abort(404)
         mime = "image/webp" if safe.endswith(".webp") else "image/jpeg"
-        resp = send_file(io.BytesIO(data), mimetype=mime, max_age=86400)
-        resp.headers["Cache-Control"] = "public, max-age=86400"
+        resp = send_file(io.BytesIO(data), mimetype=mime, max_age=604800)
+        resp.headers["Cache-Control"] = "public, max-age=604800, immutable"
         return resp
 
     @app.route("/")
@@ -1030,6 +1030,8 @@ def create_app(test_config: dict | None = None) -> Flask:
         cart = list(session.get("cart", []))
         cart.append({"design_id": design["id"], "karat": karat})
         session["cart"] = cart
+        if request.headers.get("X-Requested-With") == "fetch":
+            return jsonify({"ok": True, "cart_count": len(cart), "name": design["name"]})
         flash(f"Added '{design['name']}' to cart.", "success")
         return redirect(request.referrer or url_for("public_catalog"))
 

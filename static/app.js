@@ -358,6 +358,53 @@
         });
     });
 
+    // Instant optimistic Add to Cart (zero page reload delay)
+    document.addEventListener("submit", function (e) {
+        var form = e.target;
+        if (!form || !form.matches("form[action='/cart/add']")) return;
+        e.preventDefault();
+        var btn = form.querySelector("button[type='submit']");
+        var tile = form.closest(".design-tile");
+        var origText = btn ? btn.textContent : "";
+        if (btn) {
+            btn.textContent = "Added ✓";
+            btn.disabled = true;
+        }
+        if (tile) {
+            tile.classList.add("is-selected");
+            var media = tile.querySelector(".tile-media");
+            if (media && !media.querySelector(".added-chip")) {
+                var chip = document.createElement("span");
+                chip.className = "added-chip";
+                chip.textContent = "In Cart ✓";
+                media.insertBefore(chip, media.firstChild);
+            }
+        }
+        fetch(form.action, {
+            method: "POST",
+            body: new FormData(form),
+            headers: { "X-Requested-With": "fetch" },
+            credentials: "same-origin"
+        }).then(function (r) { return r.json(); }).then(function (res) {
+            if (res && res.ok) {
+                var cartBtn = document.querySelector(".public-cart-btn");
+                if (cartBtn) {
+                    cartBtn.innerHTML = '<svg class="icon icon-sm"><use href="#i-cart"/></svg> Cart (' + res.cart_count + ')';
+                }
+            }
+            if (btn) {
+                btn.textContent = "Add Again";
+                btn.disabled = false;
+            }
+        }).catch(function () {
+            if (btn) {
+                btn.textContent = origText;
+                btn.disabled = false;
+            }
+            form.submit();
+        });
+    });
+
     if ("serviceWorker" in navigator) {
         navigator.serviceWorker.register("/sw.js").catch(function () {});
     }

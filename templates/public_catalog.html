@@ -52,7 +52,7 @@
             {% if d.id in cart_ids %}
             <span class="added-chip">In Cart ✓</span>
             {% endif %}
-            <img loading="lazy" data-lightbox data-fullsrc="{{ url_for('serve_public_image', filename=full_file) }}" src="{{ url_for('serve_public_image', filename=img_file) }}" alt="{{ d.name }}">
+            <img {% if loop.index > 8 %}loading="lazy"{% else %}fetchpriority="high"{% endif %} decoding="async" data-lightbox data-fullsrc="{{ url_for('serve_public_image', filename=full_file) }}" src="{{ url_for('serve_public_image', filename=img_file) }}" alt="{{ d.name }}">
         </div>
         <div class="tile-body">
             <a href="{{ url_for('public_design_detail', code=d.code) }}"><h2 class="tile-name">{{ d.name }}</h2></a>

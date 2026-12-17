@@ -8,7 +8,7 @@
 
 {% set full_file = design.webp_filename or design.image_filename %}
 <div class="panel" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:24px; align-items:center;">
-    <div class="tile-media" style="border-radius:8px; border:1px solid var(--line);">
+    <div class="tile-media detail-hero-media" style="border-radius:8px; border:1px solid var(--line);">
         <img data-lightbox data-fullsrc="{{ url_for('serve_public_image', filename=full_file) }}" src="{{ url_for('serve_public_image', filename=full_file) }}" alt="{{ design.name }}">
     </div>
     <div>
