@@ -130,6 +130,7 @@ class GDriveStorage:
         self._file_id_cache: dict[tuple[str, str], str] = {}
         self._inbox_cache: tuple[dict[str, list[dict]], dict[str, list[str]]] | None = None
         self._inbox_cache_ts: float = 0.0
+        self._inbox_cache_path = Path(tempfile.gettempdir()) / "jnd_inbox_cache.json"
         self._img_cache_dir = Path(tempfile.gettempdir()) / "jnd_img_cache"
         self._img_cache_dir.mkdir(parents=True, exist_ok=True)
 
@@ -421,10 +422,20 @@ class GDriveStorage:
         return new_id
 
     def walk_inbox(self, force: bool = False) -> tuple[dict[str, list[dict]], dict[str, list[str]]]:
-        """Fast bulk listing of design folders inside all JND Studio Cloud/Inbox folders (cached 180s)."""
+        """Fast bulk listing of design folders inside all JND Studio Cloud/Inbox folders (cached 10 min on disk)."""
         now = time.time()
-        if not force and self._inbox_cache is not None and (now - self._inbox_cache_ts) < 180:
+        if not force and self._inbox_cache is not None and (now - self._inbox_cache_ts) < 600:
             return self._inbox_cache
+        if not force and self._inbox_cache_path.exists():
+            try:
+                if (now - self._inbox_cache_path.stat().st_mtime) < 600:
+                    import json as _json
+                    cached_obj = _json.loads(self._inbox_cache_path.read_text(encoding="utf-8"))
+                    self._inbox_cache = (cached_obj["folders"], cached_obj["docs"])
+                    self._inbox_cache_ts = now
+                    return self._inbox_cache
+            except Exception:
+                pass
         root_id = self._folder_id("root")
         tok = self._access_token()
         hdr = {"Authorization": f"Bearer {tok}"}
@@ -499,4 +510,11 @@ class GDriveStorage:
         if folders:
             self._inbox_cache = (folders, folder_docs)
             self._inbox_cache_ts = time.time()
+            try:
+                import json as _json
+                self._inbox_cache_path.write_text(
+                    _json.dumps({"folders": folders, "docs": folder_docs}), encoding="utf-8"
+                )
+            except Exception:
+                pass
         return folders, folder_docs
