@@ -1636,14 +1636,14 @@ def create_app(test_config: dict | None = None) -> Flask:
             )
             return redirect(url_for("design_bulk_upload"))
 
-        batch_limit = 5
+        batch_limit = 1
         batch_items = list(pending_folders.items())[:batch_limit]
         remaining = max(0, len(pending_folders) - len(batch_items))
 
-        # Fast path: for folders with 1 STL file, copy the STL server-side in Google Drive (0 MB RAM, 0.2s)
+        # Stream-safe path: 1 STL -> server-side Drive copy (0 MB RAM);
+        # multi-STL -> stream each STL to /tmp disk, zip on disk, upload in 4 MB chunks (~10 MB RAM).
         imported: list[dict] = []
         skipped: list[dict] = []
-        multi_stl_batch: dict[str, list[tuple[str, int, callable]]] = {}
         for fkey, _entries_callables in batch_items:
             processed_fkeys.add(fkey)
             raw_entries = list(raw_folders[fkey])
@@ -1665,20 +1665,6 @@ def create_app(test_config: dict | None = None) -> Flask:
                 elif ext in ALLOWED_STL_EXTENSIONS:
                     stl_entries_meta.append(e)
 
-            # If subfolder has image(s) but no STL, check immediate parent folder for STL(s)
-            if img_entry and not stl_entries_meta and len(parts) > 1:
-                parent_fkey = "/".join(parts[:-1])
-                for pe in sorted(raw_folders.get(parent_fkey, []), key=lambda x: x["name"].lower()):
-                    if Path(pe["name"]).suffix.lower() in ALLOWED_STL_EXTENSIONS:
-                        stl_entries_meta.append(pe)
-
-            if len(stl_entries_meta) > 1:
-                multi_stl_batch[fkey] = [
-                    (e["name"], e["size"], lambda fid=e["id"]: gdrive.download_by_id(fid))
-                    for e in ([img_entry] + stl_entries_meta if img_entry else stl_entries_meta)
-                ]
-                continue
-
             created_files: list[Path] = []
             try:
                 name, weight, width = parse_design_folder_name(folder_name, extra_texts)
@@ -1686,16 +1672,36 @@ def create_app(test_config: dict | None = None) -> Flask:
                     raise ValueError("No design image (PNG/JPG/WEBP) found in folder.")
                 if not stl_entries_meta:
                     raise ValueError("No .stl file found in folder.")
-                if img_entry["size"] > MAX_UPLOAD_BYTES or stl_entries_meta[0]["size"] > MAX_UPLOAD_BYTES:
+                if img_entry["size"] > MAX_UPLOAD_BYTES or any(s["size"] > MAX_UPLOAD_BYTES for s in stl_entries_meta):
                     raise ValueError("File inside folder exceeds 2 GB limit.")
 
                 img_bytes = gdrive.download_by_id(img_entry["id"])
                 bundle = _save_design_bundle(img_bytes, Path(img_entry["name"]).suffix, [])
                 created_files = bundle["created_files"]
 
-                stl_uuid = f"{uuid.uuid4().hex}.stl"
-                gdrive.copy_to_folder(stl_entries_meta[0]["id"], "stl", stl_uuid)
-                orig_stl_name = secure_filename(Path(stl_entries_meta[0]["name"]).name) or "model.stl"
+                if len(stl_entries_meta) == 1:
+                    stl_uuid = f"{uuid.uuid4().hex}.stl"
+                    gdrive.copy_to_folder(stl_entries_meta[0]["id"], "stl", stl_uuid)
+                    orig_stl_name = secure_filename(Path(stl_entries_meta[0]["name"]).name) or "model.stl"
+                else:
+                    stl_uuid = f"{uuid.uuid4().hex}.zip"
+                    orig_stl_name = secure_filename(f"{name}_STL.zip") or "models.zip"
+                    with tempfile.TemporaryDirectory() as tmp_stl_dir:
+                        out_zip = Path(tmp_stl_dir) / stl_uuid
+                        used_arc: set[str] = set()
+                        with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_STORED) as part_zf:
+                            for idx_s, s_meta in enumerate(stl_entries_meta):
+                                part_file = Path(tmp_stl_dir) / f"part_{idx_s}.stl"
+                                gdrive.stream_by_id_to_file(s_meta["id"], part_file)
+                                cand = secure_filename(Path(s_meta["name"]).name) or f"part_{idx_s + 1}.stl"
+                                cnt = 2
+                                while cand.lower() in used_arc:
+                                    cand = f"{Path(cand).stem}_{cnt}.stl"
+                                    cnt += 1
+                                used_arc.add(cand.lower())
+                                part_zf.write(part_file, arcname=cand)
+                                part_file.unlink(missing_ok=True)
+                        gdrive.save_file_path("stl", stl_uuid, out_zip, "application/zip")
 
                 cur = db.execute(
                     """
@@ -1723,11 +1729,6 @@ def create_app(test_config: dict | None = None) -> Flask:
                 for f in created_files:
                     _remove_file_quietly(f)
                 skipped.append({"folder": folder_name, "reason": str(exc)})
-
-        if multi_stl_batch:
-            m_imp, m_skip = _import_folder_items(multi_stl_batch, folder_docs)
-            imported.extend(m_imp)
-            skipped.extend(m_skip)
 
         gc.collect()
         if imported:

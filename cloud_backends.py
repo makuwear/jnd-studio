@@ -18,11 +18,12 @@ try:
     from google.auth.transport.requests import Request as GoogleAuthRequest
     from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build
-    from googleapiclient.http import MediaIoBaseDownload, MediaIoBaseUpload
+    from googleapiclient.http import MediaFileUpload, MediaIoBaseDownload, MediaIoBaseUpload
 except ImportError:  # pragma: no cover
     GoogleAuthRequest = None
     Credentials = None
     build = None
+    MediaFileUpload = None
     MediaIoBaseDownload = None
     MediaIoBaseUpload = None
 
@@ -290,11 +291,8 @@ class GDriveStorage:
         resp.raise_for_status()
         return resp.content
 
-    def stream_to_file(self, kind: str, filename: str, dest_path: Path) -> bool:
-        """Stream a large file (e.g. 200 MB STL) directly to disk in 1 MB chunks (zero RAM spike)."""
-        file_id = self._find_file_id(kind, filename)
-        if not file_id:
-            return False
+    def stream_by_id_to_file(self, file_id: str, dest_path: Path) -> None:
+        """Stream any Drive file by ID directly to disk in 1 MB chunks (zero RAM spike)."""
         tok = self._access_token()
         with requests.get(
             f"https://www.googleapis.com/drive/v3/files/{file_id}",
@@ -308,6 +306,25 @@ class GDriveStorage:
                 for chunk in resp.iter_content(chunk_size=1024 * 1024):
                     if chunk:
                         fh.write(chunk)
+
+    def save_file_path(self, kind: str, filename: str, src_path: Path, mime_type: str = "application/octet-stream") -> None:
+        """Upload a local disk file to Google Drive in 4 MB resumable chunks (zero RAM buffering)."""
+        parent_id = self._folder_id(kind)
+        media = MediaFileUpload(str(src_path), mimetype=mime_type, resumable=True, chunksize=4 * 1024 * 1024)
+        created = (
+            self._service.files()
+            .create(body={"name": filename, "parents": [parent_id]}, media_body=media, fields="id")
+            .execute()
+        )
+        if created and created.get("id"):
+            self._file_id_cache[(kind, filename)] = created["id"]
+
+    def stream_to_file(self, kind: str, filename: str, dest_path: Path) -> bool:
+        """Stream a large file (e.g. 200 MB STL) directly to disk in 1 MB chunks (zero RAM spike)."""
+        file_id = self._find_file_id(kind, filename)
+        if not file_id:
+            return False
+        self.stream_by_id_to_file(file_id, dest_path)
         return True
 
     def iter_chunks(self, kind: str, filename: str, chunk_size: int = 1024 * 1024):
