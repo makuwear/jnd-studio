@@ -12,7 +12,7 @@
     <div>
         <p class="eyebrow">Catalog</p>
         <h1 class="page-title">Designs</h1>
-        <p class="page-subtitle tabular">{{ designs|length }} design{{ "" if designs|length == 1 else "s" }} in your catalog</p>
+        <p class="page-subtitle tabular">{{ pagination.total_count }} design{{ "" if pagination.total_count == 1 else "s" }} in your catalog</p>
     </div>
     <div class="actions-row">
         <a href="{{ url_for('design_bulk_upload') }}" class="btn btn-secondary">
@@ -184,6 +184,18 @@
         </tbody>
     </table>
 </div>
+
+{% if pagination.total_pages > 1 %}
+<nav class="actions-row" aria-label="Catalog pages" style="justify-content:center; margin-top:24px; gap:10px;">
+    {% if pagination.page > 1 %}
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('designs_list', page=pagination.page - 1, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}">&larr; Previous</a>
+    {% endif %}
+    <span class="result-count tabular">Page {{ pagination.page }} of {{ pagination.total_pages }}</span>
+    {% if pagination.page < pagination.total_pages %}
+    <a class="btn btn-primary btn-sm" href="{{ url_for('designs_list', page=pagination.page + 1, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}">Next &rarr;</a>
+    {% endif %}
+</nav>
+{% endif %}
 
 <a href="{{ url_for('design_new') }}" class="btn btn-primary fab-primary" aria-label="Add design">
     <svg class="icon"><use href="#i-plus"/></svg> Add design
