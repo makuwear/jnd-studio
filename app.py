@@ -1684,24 +1684,21 @@ def create_app(test_config: dict | None = None) -> Flask:
                     gdrive.copy_to_folder(stl_entries_meta[0]["id"], "stl", stl_uuid)
                     orig_stl_name = secure_filename(Path(stl_entries_meta[0]["name"]).name) or "model.stl"
                 else:
-                    stl_uuid = f"{uuid.uuid4().hex}.zip"
+                    uid_base = uuid.uuid4().hex
+                    multi_parts: list[dict[str, str]] = []
+                    used_arc: set[str] = set()
+                    for idx_s, s_meta in enumerate(stl_entries_meta):
+                        part_uuid = f"{uid_base}_{idx_s + 1}.stl"
+                        gdrive.copy_to_folder(s_meta["id"], "stl", part_uuid)
+                        cand = secure_filename(Path(s_meta["name"]).name) or f"part_{idx_s + 1}.stl"
+                        cnt = 2
+                        while cand.lower() in used_arc:
+                            cand = f"{Path(cand).stem}_{cnt}.stl"
+                            cnt += 1
+                        used_arc.add(cand.lower())
+                        multi_parts.append({"f": part_uuid, "n": cand})
+                    stl_uuid = "multi:" + json.dumps(multi_parts)
                     orig_stl_name = secure_filename(f"{name}_STL.zip") or "models.zip"
-                    with tempfile.TemporaryDirectory() as tmp_stl_dir:
-                        out_zip = Path(tmp_stl_dir) / stl_uuid
-                        used_arc: set[str] = set()
-                        with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_STORED) as part_zf:
-                            for idx_s, s_meta in enumerate(stl_entries_meta):
-                                part_file = Path(tmp_stl_dir) / f"part_{idx_s}.stl"
-                                gdrive.stream_by_id_to_file(s_meta["id"], part_file)
-                                cand = secure_filename(Path(s_meta["name"]).name) or f"part_{idx_s + 1}.stl"
-                                cnt = 2
-                                while cand.lower() in used_arc:
-                                    cand = f"{Path(cand).stem}_{cnt}.stl"
-                                    cnt += 1
-                                used_arc.add(cand.lower())
-                                part_zf.write(part_file, arcname=cand)
-                                part_file.unlink(missing_ok=True)
-                        gdrive.save_file_path("stl", stl_uuid, out_zip, "application/zip")
 
                 cur = db.execute(
                     """
@@ -2340,6 +2337,38 @@ def create_app(test_config: dict | None = None) -> Flask:
         if not row or not row["stl_filename"]:
             abort(404)
 
+        if row["stl_filename"].startswith("multi:"):
+            parts = json.loads(row["stl_filename"][6:])
+            download_name = secure_filename(f"{row['design_name']}_STL.zip") or row["original_stl_name"]
+            tmp_dir = tempfile.mkdtemp()
+            out_zip = Path(tmp_dir) / "design_stl.zip"
+            with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_STORED) as zf:
+                for p in parts:
+                    p_tmp = Path(tmp_dir) / p["f"]
+                    local_p = Path(app.config["STL_DIR"]) / p["f"]
+                    if local_p.exists():
+                        zf.write(local_p, arcname=p["n"])
+                    elif gdrive is not None and gdrive.stream_to_file("stl", p["f"], p_tmp):
+                        zf.write(p_tmp, arcname=p["n"])
+                        p_tmp.unlink(missing_ok=True)
+
+            def _stream_multi():
+                try:
+                    with open(out_zip, "rb") as fh:
+                        while True:
+                            chunk = fh.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            yield chunk
+                finally:
+                    shutil.rmtree(tmp_dir, ignore_errors=True)
+
+            return Response(
+                _stream_multi(),
+                mimetype="application/zip",
+                headers={"Content-Disposition": f'attachment; filename="{download_name}"'},
+            )
+
         if row["stl_filename"].lower().endswith(".zip"):
             download_name = secure_filename(f"{row['design_name']}_STL.zip") or row["original_stl_name"]
             mime = "application/zip"
@@ -2385,22 +2414,44 @@ def create_app(test_config: dict | None = None) -> Flask:
             flash("No designs in this order to download.", "error")
             return redirect(url_for("order_detail", order_id=order_id))
 
-        zip_buf = tempfile.SpooledTemporaryFile(max_size=4 * 1024 * 1024)
+        tmp_dir = tempfile.mkdtemp()
+        out_zip_path = Path(tmp_dir) / "order_stl.zip"
         used_names: set[str] = set()
-        with tempfile.TemporaryDirectory() as tmp_dl:
-            with zipfile.ZipFile(zip_buf, "w", compression=zipfile.ZIP_STORED) as zf:
+        try:
+            with zipfile.ZipFile(out_zip_path, "w", compression=zipfile.ZIP_STORED) as zf:
                 for row in rows:
+                    base = secure_filename(row["design_name"]) or Path(row["original_stl_name"]).stem or "design"
+                    if row["stl_filename"].startswith("multi:"):
+                        parts = json.loads(row["stl_filename"][6:])
+                        for p in parts:
+                            p_stem = secure_filename(Path(p["n"]).stem) or base
+                            candidate = f"{p_stem}.stl"
+                            counter = 2
+                            while candidate.lower() in used_names:
+                                candidate = f"{p_stem}_{counter}.stl"
+                                counter += 1
+                            used_names.add(candidate.lower())
+                            local_p = Path(app.config["STL_DIR"]) / p["f"]
+                            p_tmp = Path(tmp_dir) / p["f"]
+                            if local_p.exists():
+                                zf.write(local_p, arcname=candidate)
+                            elif gdrive is not None and gdrive.stream_to_file("stl", p["f"], p_tmp):
+                                zf.write(p_tmp, arcname=candidate)
+                                p_tmp.unlink(missing_ok=True)
+                        continue
+
                     local_path = Path(app.config["STL_DIR"]) / row["stl_filename"]
                     src_file = local_path
+                    is_tmp_dl = False
                     if not src_file.exists() and gdrive is not None:
-                        tmp_target = Path(tmp_dl) / row["stl_filename"]
+                        tmp_target = Path(tmp_dir) / row["stl_filename"]
                         if not gdrive.stream_to_file("stl", row["stl_filename"], tmp_target):
                             continue
                         src_file = tmp_target
+                        is_tmp_dl = True
                     if not src_file.exists():
                         continue
 
-                    base = secure_filename(row["design_name"]) or Path(row["original_stl_name"]).stem or "design"
                     if row["stl_filename"].lower().endswith(".zip"):
                         with zipfile.ZipFile(src_file, "r") as part_zf:
                             for part_info in part_zf.infolist():
@@ -2413,7 +2464,8 @@ def create_app(test_config: dict | None = None) -> Flask:
                                     candidate = f"{part_stem}_{counter}.stl"
                                     counter += 1
                                 used_names.add(candidate.lower())
-                                zf.writestr(candidate, part_zf.read(part_info))
+                                with part_zf.open(part_info, "r") as sf, zf.open(candidate, "w") as df:
+                                    shutil.copyfileobj(sf, df, 1024 * 1024)
                     else:
                         candidate = f"{base}.stl"
                         counter = 2
@@ -2422,10 +2474,30 @@ def create_app(test_config: dict | None = None) -> Flask:
                             counter += 1
                         used_names.add(candidate.lower())
                         zf.write(src_file, arcname=candidate)
+                    if is_tmp_dl:
+                        src_file.unlink(missing_ok=True)
+        except Exception:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+            raise
 
-        zip_buf.seek(0)
         zip_name = secure_filename(f"{order['order_number']}_stl.zip") or "order_stl.zip"
-        return send_file(zip_buf, mimetype="application/zip", as_attachment=True, download_name=zip_name)
+
+        def _stream_order_zip():
+            try:
+                with open(out_zip_path, "rb") as fh:
+                    while True:
+                        chunk = fh.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        yield chunk
+            finally:
+                shutil.rmtree(tmp_dir, ignore_errors=True)
+
+        return Response(
+            _stream_order_zip(),
+            mimetype="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{zip_name}"'},
+        )
 
     return app
 
