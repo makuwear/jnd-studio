@@ -50,47 +50,66 @@ def _pad_on_white(img: Image.Image) -> Image.Image:
     return canvas
 
 
+def _extract_jewellery_band(rgb: Image.Image) -> Image.Image:
+    """Strip top/bottom text label margins (typical on CAD renders) and crop tightly to the jewellery."""
+    w, h = rgb.size
+    band = rgb.crop((0, int(h * 0.14), w, int(h * 0.86))) if h >= 80 else rgb
+    return _pad_on_white(_crop_foreground(band))
+
+
 def compute_query_signatures(img: Image.Image) -> list[tuple[str, str, str]]:
-    """Generate signatures across white-padded foreground, multi-crop, rotated, and mirrored views."""
+    """Generate signatures across text-stripped jewellery band, foreground, multi-crop, rotated, and mirrored views."""
     rgb = ImageOps.exif_transpose(img).convert("RGB")
     fg = _crop_foreground(rgb)
     fg_white = _pad_on_white(fg)
+    band_white = _extract_jewellery_band(rgb)
     w, h = rgb.size
     center65 = _pad_on_white(rgb.crop((int(w * 0.17), int(h * 0.17), int(w * 0.83), int(h * 0.83))))
     center50 = _pad_on_white(rgb.crop((int(w * 0.25), int(h * 0.25), int(w * 0.75), int(h * 0.75))))
     views = [
+        band_white,
         fg_white,
         fg,
         center65,
         center50,
         rgb,
-        ImageOps.mirror(fg_white),
-        fg_white.rotate(90, expand=True, fillcolor=(255, 255, 255)),
-        fg_white.rotate(180, expand=True, fillcolor=(255, 255, 255)),
-        fg_white.rotate(270, expand=True, fillcolor=(255, 255, 255)),
-        fg_white.rotate(10, expand=False, fillcolor=(255, 255, 255)),
-        fg_white.rotate(-10, expand=False, fillcolor=(255, 255, 255)),
+        ImageOps.mirror(band_white),
+        band_white.rotate(90, expand=True, fillcolor=(255, 255, 255)),
+        band_white.rotate(180, expand=True, fillcolor=(255, 255, 255)),
+        band_white.rotate(270, expand=True, fillcolor=(255, 255, 255)),
+        band_white.rotate(10, expand=False, fillcolor=(255, 255, 255)),
+        band_white.rotate(-10, expand=False, fillcolor=(255, 255, 255)),
     ]
     return [compute_image_signature(v) for v in views]
 
 
 def compute_image_signature(img: Image.Image) -> tuple[str, str, str]:
-    """Compute (phash_hex, dhash_hex, hsv_vector_json) using lightweight CPU math."""
+    """Compute (phash_hex, dhash_hex, 64-dim foreground-masked HSV + 4x4 edge-structure vector)."""
     rgb = img.convert("RGB")
-    p_hex = str(imagehash.phash(rgb))
-    d_hex = str(imagehash.dhash(rgb))
+    fg_focus = _extract_jewellery_band(rgb)
+    p_hex = str(imagehash.phash(fg_focus))
+    d_hex = str(imagehash.dhash(fg_focus))
 
-    # 64-dim normalized HSV histogram for fast visual similarity ranking
-    hsv = rgb.resize((96, 96), Image.Resampling.BILINEAR).convert("HSV")
-    arr = np.asarray(hsv, dtype=np.uint8)
-    h_bins = np.histogram(arr[:, :, 0], bins=16, range=(0, 256))[0].astype(np.float32)
-    s_bins = np.histogram(arr[:, :, 1], bins=16, range=(0, 256))[0].astype(np.float32)
-    v_bins = np.histogram(arr[:, :, 2], bins=16, range=(0, 256))[0].astype(np.float32)
-    # Also include 16-bin center-crop saturation/value for jewellery metal/stone tone
-    cy1, cy2 = 24, 72
-    center_v = np.histogram(arr[cy1:cy2, cy1:cy2, 2], bins=16, range=(0, 256))[0].astype(np.float32)
+    # 48-dim background-masked HSV histogram (ignores pure white/light-grey studio background)
+    small_rgb = fg_focus.resize((96, 96), Image.Resampling.BILINEAR)
+    rgb_arr = np.asarray(small_rgb, dtype=np.uint8)
+    hsv_arr = np.asarray(small_rgb.convert("HSV"), dtype=np.uint8)
+    fg_mask = ~((rgb_arr[:, :, 0] > 232) & (rgb_arr[:, :, 1] > 232) & (rgb_arr[:, :, 2] > 232))
+    if int(fg_mask.sum()) < 40:
+        fg_mask = np.ones((96, 96), dtype=bool)
 
-    vec = np.concatenate([h_bins, s_bins, v_bins, center_v])
+    h_bins = np.histogram(hsv_arr[:, :, 0][fg_mask], bins=16, range=(0, 256))[0].astype(np.float32)
+    s_bins = np.histogram(hsv_arr[:, :, 1][fg_mask], bins=16, range=(0, 256))[0].astype(np.float32)
+    v_bins = np.histogram(hsv_arr[:, :, 2][fg_mask], bins=16, range=(0, 256))[0].astype(np.float32)
+
+    # 16-dim 4x4 spatial edge-energy descriptor capturing chain/bracelet link pattern geometry
+    gray = np.asarray(small_rgb.convert("L"), dtype=np.float32)
+    gx = np.abs(np.diff(gray, axis=1, prepend=gray[:, :1]))
+    gy = np.abs(np.diff(gray, axis=0, prepend=gray[:1, :]))
+    grad = gx + gy
+    edge_grid = grad.reshape(4, 24, 4, 24).mean(axis=(1, 3)).reshape(16).astype(np.float32)
+
+    vec = np.concatenate([h_bins, s_bins, v_bins, edge_grid])
     norm = float(np.linalg.norm(vec))
     if norm > 0:
         vec = vec / norm
