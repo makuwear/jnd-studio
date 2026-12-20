@@ -17,15 +17,9 @@ except ImportError:  # pragma: no cover
 try:
     from google.auth.transport.requests import Request as GoogleAuthRequest
     from google.oauth2.credentials import Credentials
-    from googleapiclient.discovery import build
-    from googleapiclient.http import MediaFileUpload, MediaIoBaseDownload, MediaIoBaseUpload
 except ImportError:  # pragma: no cover
     GoogleAuthRequest = None
     Credentials = None
-    build = None
-    MediaFileUpload = None
-    MediaIoBaseDownload = None
-    MediaIoBaseUpload = None
 
 
 class _PgCursorProxy:
@@ -119,8 +113,8 @@ class GDriveStorage:
     SCOPES = ["https://www.googleapis.com/auth/drive"]
 
     def __init__(self, client_id: str, client_secret: str, refresh_token: str, root_name: str = "JND Studio Cloud"):
-        if Credentials is None or build is None:
-            raise RuntimeError("google-api-python-client and google-auth-oauthlib are required for Google Drive.")
+        if Credentials is None:
+            raise RuntimeError("google-auth is required for Google Drive.")
         self._creds = Credentials(
             token=None,
             refresh_token=refresh_token,
@@ -130,7 +124,6 @@ class GDriveStorage:
             scopes=self.SCOPES,
         )
         self._lock = threading.Lock()
-        self._local = threading.local()
         self._root_name = root_name
         self._folders: dict[str, str] | None = None
         self._all_folders_map: dict[str, list[str]] = {}
@@ -139,14 +132,6 @@ class GDriveStorage:
         self._inbox_cache_ts: float = 0.0
         self._img_cache_dir = Path(tempfile.gettempdir()) / "jnd_img_cache"
         self._img_cache_dir.mkdir(parents=True, exist_ok=True)
-
-    @property
-    def _service(self):
-        svc = getattr(self._local, "service", None)
-        if svc is None:
-            svc = build("drive", "v3", credentials=self._creds, cache_discovery=False)
-            self._local.service = svc
-        return svc
 
     def _access_token(self) -> str:
         with self._lock:
@@ -159,19 +144,30 @@ class GDriveStorage:
         q = f"name = '{safe_name}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false"
         if parent_id:
             q += f" and '{parent_id}' in parents"
-        res = (
-            self._service.files()
-            .list(q=q, spaces="drive", fields="files(id, name)", orderBy="createdTime asc", pageSize=1)
-            .execute()
+        tok = self._access_token()
+        hdr = {"Authorization": f"Bearer {tok}"}
+        res = requests.get(
+            "https://www.googleapis.com/drive/v3/files",
+            headers=hdr,
+            params={"q": q, "spaces": "drive", "fields": "files(id, name)", "orderBy": "createdTime asc", "pageSize": 1},
+            timeout=20,
         )
-        files = res.get("files", [])
+        res.raise_for_status()
+        files = res.json().get("files", [])
         if files:
             return files[0]["id"]
-        meta = {"name": name, "mimeType": "application/vnd.google-apps.folder"}
+        meta: dict[str, object] = {"name": name, "mimeType": "application/vnd.google-apps.folder"}
         if parent_id:
             meta["parents"] = [parent_id]
-        created = self._service.files().create(body=meta, fields="id").execute()
-        return created["id"]
+        created = requests.post(
+            "https://www.googleapis.com/drive/v3/files",
+            headers={**hdr, "Content-Type": "application/json"},
+            params={"fields": "id"},
+            json=meta,
+            timeout=20,
+        )
+        created.raise_for_status()
+        return created.json()["id"]
 
     def _folder_id(self, kind: str) -> str:
         if self._folders is None:
@@ -234,14 +230,29 @@ class GDriveStorage:
 
     def save_bytes(self, kind: str, filename: str, data: bytes, mime_type: str = "application/octet-stream") -> None:
         parent_id = self._folder_id(kind)
-        media = MediaIoBaseUpload(io.BytesIO(data), mimetype=mime_type, resumable=len(data) > 5 * 1024 * 1024)
-        created = self._service.files().create(
-            body={"name": filename, "parents": [parent_id]},
-            media_body=media,
-            fields="id",
-        ).execute()
-        if created and created.get("id"):
-            self._file_id_cache[(kind, filename)] = created["id"]
+        tok = self._access_token()
+        import json as _json
+        boundary = f"jnd_{os.urandom(8).hex()}"
+        meta_part = _json.dumps({"name": filename, "parents": [parent_id]}).encode("utf-8")
+        body = (
+            f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n".encode("utf-8")
+            + meta_part
+            + f"\r\n--{boundary}\r\nContent-Type: {mime_type}\r\n\r\n".encode("utf-8")
+            + data
+            + f"\r\n--{boundary}--\r\n".encode("utf-8")
+        )
+        resp = requests.post(
+            "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",
+            headers={"Authorization": f"Bearer {tok}", "Content-Type": f"multipart/related; boundary={boundary}"},
+            data=body,
+            timeout=120,
+        )
+        resp.raise_for_status()
+        fid = resp.json().get("id")
+        if fid:
+            if len(self._file_id_cache) > 1000:
+                self._file_id_cache.clear()
+            self._file_id_cache[(kind, filename)] = fid
         if kind == "images":
             try:
                 (self._img_cache_dir / filename).write_bytes(data)
@@ -308,16 +319,46 @@ class GDriveStorage:
                         fh.write(chunk)
 
     def save_file_path(self, kind: str, filename: str, src_path: Path, mime_type: str = "application/octet-stream") -> None:
-        """Upload a local disk file to Google Drive in 4 MB resumable chunks (zero RAM buffering)."""
+        """Upload a local disk file to Google Drive via resumable HTTP chunks (zero RAM buffering)."""
         parent_id = self._folder_id(kind)
-        media = MediaFileUpload(str(src_path), mimetype=mime_type, resumable=True, chunksize=4 * 1024 * 1024)
-        created = (
-            self._service.files()
-            .create(body={"name": filename, "parents": [parent_id]}, media_body=media, fields="id")
-            .execute()
+        tok = self._access_token()
+        total = src_path.stat().st_size
+        init_resp = requests.post(
+            "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id",
+            headers={
+                "Authorization": f"Bearer {tok}",
+                "Content-Type": "application/json; charset=UTF-8",
+                "X-Upload-Content-Type": mime_type,
+                "X-Upload-Content-Length": str(total),
+            },
+            json={"name": filename, "parents": [parent_id]},
+            timeout=30,
         )
-        if created and created.get("id"):
-            self._file_id_cache[(kind, filename)] = created["id"]
+        init_resp.raise_for_status()
+        upload_url = init_resp.headers["Location"]
+        chunk_size = 4 * 1024 * 1024
+        offset = 0
+        with open(src_path, "rb") as fh:
+            while offset < total:
+                chunk = fh.read(chunk_size)
+                end = offset + len(chunk) - 1
+                r = requests.put(
+                    upload_url,
+                    headers={
+                        "Content-Length": str(len(chunk)),
+                        "Content-Range": f"bytes {offset}-{end}/{total}",
+                    },
+                    data=chunk,
+                    timeout=120,
+                )
+                if r.status_code in (200, 201):
+                    fid = r.json().get("id")
+                    if fid:
+                        self._file_id_cache[(kind, filename)] = fid
+                    break
+                if r.status_code != 308:
+                    r.raise_for_status()
+                offset += len(chunk)
 
     def stream_to_file(self, kind: str, filename: str, dest_path: Path) -> bool:
         """Stream a large file (e.g. 200 MB STL) directly to disk in 1 MB chunks (zero RAM spike)."""
@@ -354,7 +395,12 @@ class GDriveStorage:
 
     def delete_by_id(self, file_id: str) -> None:
         try:
-            self._service.files().delete(fileId=file_id).execute()
+            tok = self._access_token()
+            requests.delete(
+                f"https://www.googleapis.com/drive/v3/files/{file_id}",
+                headers={"Authorization": f"Bearer {tok}"},
+                timeout=20,
+            )
         except Exception:
             pass
 

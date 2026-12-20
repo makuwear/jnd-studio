@@ -180,6 +180,8 @@ def process_design_images(
         else:
             rgb = oriented.copy()
 
+        # Pre-shrink oversized photos/renders before hashing & resizing to keep peak RAM tiny (<20 MB)
+        rgb.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
         sig = compute_image_signature(rgb)
 
         # Sharp 1200px display WebP + JPEG fallback
