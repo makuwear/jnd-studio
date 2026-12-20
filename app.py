@@ -961,13 +961,35 @@ def create_app(test_config: dict | None = None) -> Flask:
         resp.headers["Cache-Control"] = "public, max-age=604800, immutable"
         return resp
 
+    def _paginate_designs(designs, args, per_page: int = 24):
+        total_count = len(designs)
+        total_pages = max(1, (total_count + per_page - 1) // per_page)
+        page = args.get("page", type=int) or 1
+        page = max(1, min(total_pages, page))
+        start = (page - 1) * per_page
+        page_items = designs[start : start + per_page]
+        pagination = {
+            "page": page,
+            "total_pages": total_pages,
+            "total_count": total_count,
+            "per_page": per_page,
+        }
+        return page_items, pagination
+
     @app.route("/")
     def public_catalog():
-        designs, filters, filter_error = _query_filtered_designs(request.args)
+        all_designs, filters, filter_error = _query_filtered_designs(request.args)
         if filter_error:
             flash(filter_error, "error")
+        designs, pagination = _paginate_designs(all_designs, request.args, per_page=24)
         cart_ids = {int(item["design_id"]) for item in session.get("cart", [])}
-        return render_template("public_catalog.html", designs=designs, filters=filters, cart_ids=cart_ids)
+        return render_template(
+            "public_catalog.html",
+            designs=designs,
+            filters=filters,
+            cart_ids=cart_ids,
+            pagination=pagination,
+        )
 
     @app.route("/d/<code>")
     def public_design_detail(code: str):
@@ -1480,10 +1502,11 @@ def create_app(test_config: dict | None = None) -> Flask:
     @app.route("/designs")
     @login_required
     def designs_list():
-        designs, filters, filter_error = _query_filtered_designs(request.args)
+        all_designs, filters, filter_error = _query_filtered_designs(request.args)
         if filter_error:
             flash(filter_error, "error")
-        return render_template("designs.html", designs=designs, filters=filters)
+        designs, pagination = _paginate_designs(all_designs, request.args, per_page=24)
+        return render_template("designs.html", designs=designs, filters=filters, pagination=pagination)
 
     def _extract_rar_to_dir(rar_path: Path, extract_dir: Path) -> None:
         unrar_candidates = [
