@@ -892,21 +892,39 @@ def create_app(test_config: dict | None = None) -> Flask:
             filter_error = str(exc)
             w_min = w_max = width_min = width_max = None
 
+        dim_clauses = ["deleted_at IS NULL"]
+        dim_params = []
         if w_min is not None:
-            clauses.append("weight_grams >= ?")
-            params.append(w_min)
+            dim_clauses.append("weight_grams >= ?")
+            dim_params.append(w_min)
         if w_max is not None:
-            clauses.append("weight_grams <= ?")
-            params.append(w_max)
+            dim_clauses.append("weight_grams <= ?")
+            dim_params.append(w_max)
         if width_min is not None:
-            clauses.append("width_mm >= ?")
-            params.append(width_min)
+            dim_clauses.append("width_mm >= ?")
+            dim_params.append(width_min)
         if width_max is not None:
-            clauses.append("width_mm <= ?")
-            params.append(width_max)
+            dim_clauses.append("width_mm <= ?")
+            dim_params.append(width_max)
 
-        sql = "SELECT * FROM designs WHERE " + " AND ".join(clauses) + " ORDER BY id DESC"
-        designs = get_db().execute(sql, params).fetchall()
+        clauses.extend(dim_clauses[1:])
+        params.extend(dim_params)
+
+        if w_min is not None or w_max is not None:
+            order_by = " ORDER BY weight_grams ASC, width_mm ASC, id DESC"
+        elif width_min is not None or width_max is not None:
+            order_by = " ORDER BY width_mm ASC, weight_grams ASC, id DESC"
+        else:
+            order_by = " ORDER BY id DESC"
+
+        db = get_db()
+        sql = "SELECT * FROM designs WHERE " + " AND ".join(clauses) + order_by
+        designs = db.execute(sql, params).fetchall()
+        if not designs and q and dim_params:
+            designs = db.execute(
+                "SELECT * FROM designs WHERE " + " AND ".join(dim_clauses) + order_by,
+                dim_params,
+            ).fetchall()
         filters = {
             "q": q,
             "weight_min": w_min_raw,
