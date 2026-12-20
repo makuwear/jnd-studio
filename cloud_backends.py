@@ -123,7 +123,7 @@ class GDriveStorage:
             client_secret=client_secret,
             scopes=self.SCOPES,
         )
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._root_name = root_name
         self._folders: dict[str, str] | None = None
         self._all_folders_map: dict[str, list[str]] = {}
