@@ -53,14 +53,16 @@
 </button>
 
 <div class="actions-row" style="margin-bottom:12px; gap:8px;">
-    <a href="{{ url_for('designs_list', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if not filters.category %}btn-primary{% else %}btn-secondary{% endif %}">All</a>
+    <a href="{{ url_for('designs_list', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if not filters.category and not filters.subcategory %}btn-primary{% else %}btn-secondary{% endif %}">All</a>
     <a href="{{ url_for('designs_list', category='ch', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.category == 'ch' %}btn-primary{% else %}btn-secondary{% endif %}">Chains (CH)</a>
-    <a href="{{ url_for('designs_list', category='brs', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.category == 'brs' %}btn-primary{% else %}btn-secondary{% endif %}">Bracelets (BRS)</a>
+    <a href="{{ url_for('designs_list', category='brs', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.category == 'brs' and not filters.subcategory %}btn-primary{% else %}btn-secondary{% endif %}">Bracelets (BRS)</a>
+    <a href="{{ url_for('designs_list', category='brs', subcategory='cuban', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.subcategory == 'cuban' %}btn-primary{% else %}btn-secondary{% endif %}">Cuban</a>
 </div>
 
 <div class="filter-panel" id="designsFilterPanel">
     <form method="get" action="{{ url_for('designs_list') }}" class="filter-bar">
         <input type="hidden" name="category" value="{{ filters.category }}">
+        <input type="hidden" name="subcategory" value="{{ filters.subcategory }}">
         <div class="form-group">
             <label for="q">Search name</label>
             <div class="input-wrap">
@@ -198,11 +200,11 @@
 {% if pagination.total_pages > 1 %}
 <nav class="actions-row" aria-label="Catalog pages" style="justify-content:center; margin-top:24px; gap:10px;">
     {% if pagination.page > 1 %}
-    <a class="btn btn-secondary btn-sm" href="{{ url_for('designs_list', page=pagination.page - 1, category=filters.category, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}">&larr; Previous</a>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('designs_list', page=pagination.page - 1, category=filters.category, subcategory=filters.subcategory, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}">&larr; Previous</a>
     {% endif %}
     <span class="result-count tabular">Page {{ pagination.page }} of {{ pagination.total_pages }}</span>
     {% if pagination.page < pagination.total_pages %}
-    <a class="btn btn-primary btn-sm" href="{{ url_for('designs_list', page=pagination.page + 1, category=filters.category, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}">Next &rarr;</a>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('designs_list', page=pagination.page + 1, category=filters.category, subcategory=filters.subcategory, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}">Next &rarr;</a>
     {% endif %}
 </nav>
 {% endif %}

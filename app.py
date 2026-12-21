@@ -482,6 +482,14 @@ def create_app(test_config: dict | None = None) -> Flask:
             _ensure_column(conn, "designs", "original_image_filename", "TEXT DEFAULT ''", is_pg)
             _ensure_column(conn, "designs", "uploaded_by", "TEXT DEFAULT 'admin'", is_pg)
             _ensure_column(conn, "designs", "tag_notes", "TEXT DEFAULT ''", is_pg)
+            _ensure_column(conn, "designs", "subcategory", "TEXT DEFAULT ''", is_pg)
+            cur_init = conn.cursor()
+            ph = "%s" if is_pg else "?"
+            cur_init.execute(
+                f"UPDATE designs SET subcategory = 'Cuban' WHERE (subcategory IS NULL OR subcategory = '') "
+                f"AND (LOWER(name) LIKE {ph} OR LOWER(name) LIKE {ph})",
+                ("%brs%", "%bracelet%"),
+            )
 
             _ensure_column(conn, "clients", "deleted_at", "TEXT DEFAULT NULL", is_pg)
             _ensure_column(conn, "clients", "firm_name", "TEXT DEFAULT ''", is_pg)
@@ -868,11 +876,21 @@ def create_app(test_config: dict | None = None) -> Flask:
     # ------------------------------------------------------------------
     # Filtering helper
     # ------------------------------------------------------------------
+    def _default_subcategory(name: str, given: str = "") -> str:
+        val = (given or "").strip()[:60]
+        if val:
+            return val
+        low = (name or "").lower()
+        if "brs" in low or "bracelet" in low:
+            return "Cuban"
+        return ""
+
     def _query_filtered_designs(args):
         q = (args.get("q") or "").strip()
         category = (args.get("category") or "").strip().lower()
         if category not in {"ch", "brs"}:
             category = ""
+        subcategory = (args.get("subcategory") or "").strip().lower()
         w_min_raw = (args.get("weight_min") or "").strip()
         w_max_raw = (args.get("weight_max") or "").strip()
         width_min_raw = (args.get("width_min") or "").strip()
@@ -883,8 +901,8 @@ def create_app(test_config: dict | None = None) -> Flask:
         filter_error = None
 
         if q:
-            clauses.append("(LOWER(name) LIKE ? OR LOWER(code) LIKE ?)")
-            params.extend([f"%{q.lower()}%", f"%{q.lower()}%"])
+            clauses.append("(LOWER(name) LIKE ? OR LOWER(code) LIKE ? OR LOWER(subcategory) LIKE ?)")
+            params.extend([f"%{q.lower()}%", f"%{q.lower()}%", f"%{q.lower()}%"])
 
         cat_clause = None
         cat_params: list[str] = []
@@ -912,6 +930,9 @@ def create_app(test_config: dict | None = None) -> Flask:
         if cat_clause:
             dim_clauses.append(cat_clause)
             dim_params.extend(cat_params)
+        if subcategory:
+            dim_clauses.append("LOWER(subcategory) = ?")
+            dim_params.append(subcategory)
         if w_min is not None:
             dim_clauses.append("weight_grams >= ?")
             dim_params.append(w_min)
@@ -946,6 +967,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         filters = {
             "q": q,
             "category": category,
+            "subcategory": subcategory,
             "weight_min": w_min_raw,
             "weight_max": w_max_raw,
             "width_min": width_min_raw,
