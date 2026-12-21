@@ -184,14 +184,17 @@ def process_design_images(
         rgb.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
         sig = compute_image_signature(rgb)
 
-        # Sharp 1200px display WebP + JPEG fallback
-        display_img = rgb.copy()
+        # Zoom tightly onto the product and convert to a clean 1:1 white square
+        square_rgb = _pad_on_white(_crop_foreground(rgb))
+
+        # Sharp 1200x1200 square display WebP + JPEG fallback
+        display_img = square_rgb.copy()
         display_img.thumbnail((1200, 1200), Image.Resampling.LANCZOS)
         display_img.save(webp_dest, format="WEBP", quality=90, method=4)
         display_img.save(jpeg_dest, format="JPEG", quality=90, optimize=True)
 
-        # Crisp 480px grid thumbnail WebP
-        thumb_img = rgb.copy()
+        # Crisp 480x480 square grid thumbnail WebP
+        thumb_img = square_rgb.copy()
         thumb_img.thumbnail((480, 480), Image.Resampling.LANCZOS)
         thumb_img.save(thumb_dest, format="WEBP", quality=88, method=4)
 

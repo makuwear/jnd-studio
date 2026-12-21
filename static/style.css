@@ -1248,14 +1248,36 @@ a, button, .btn, input, select, summary {
 
 .tile-media {
     position: relative;
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 1 / 1;
     background: #FFFFFF;
     border-bottom: 1px solid var(--line);
-    padding: 6px;
+    padding: 4px;
     display: flex;
     align-items: center;
     justify-content: center;
     overflow: hidden;
+}
+
+.tile-zoom-pip {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    width: 52px;
+    height: 52px;
+    border-radius: 6px;
+    border: 1px solid var(--line-strong);
+    background: #FFFFFF;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(35, 21, 53, 0.12);
+    pointer-events: none;
+    z-index: 2;
+}
+
+.tile-zoom-pip img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scale(2.2);
 }
 
 .tile-media img {
@@ -2086,6 +2108,13 @@ tbody tr:last-child td {
     .tile-media {
         aspect-ratio: 1 / 1;
         padding: 4px;
+    }
+
+    .tile-zoom-pip {
+        width: 40px;
+        height: 40px;
+        right: 4px;
+        bottom: 4px;
     }
 
     .tile-body {

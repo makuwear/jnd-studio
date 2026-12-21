@@ -52,8 +52,15 @@
     <svg class="icon icon-sm"><use href="#i-filter"/></svg> Filters
 </button>
 
+<div class="actions-row" style="margin-bottom:12px; gap:8px;">
+    <a href="{{ url_for('designs_list', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if not filters.category %}btn-primary{% else %}btn-secondary{% endif %}">All</a>
+    <a href="{{ url_for('designs_list', category='ch', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.category == 'ch' %}btn-primary{% else %}btn-secondary{% endif %}">Chains (CH)</a>
+    <a href="{{ url_for('designs_list', category='brs', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.category == 'brs' %}btn-primary{% else %}btn-secondary{% endif %}">Bracelets (BRS)</a>
+</div>
+
 <div class="filter-panel" id="designsFilterPanel">
     <form method="get" action="{{ url_for('designs_list') }}" class="filter-bar">
+        <input type="hidden" name="category" value="{{ filters.category }}">
         <div class="form-group">
             <label for="q">Search name</label>
             <div class="input-wrap">
@@ -123,6 +130,9 @@
     <div class="design-tile" data-searchable="{{ d.name }} {{ d.weight_grams }} {{ d.width_mm }}">
         <div class="tile-media">
             <img loading="lazy" data-lightbox src="{{ url_for('serve_image', filename=d.image_filename) }}" alt="{{ d.name }}">
+            <div class="tile-zoom-pip" aria-hidden="true">
+                <img loading="lazy" src="{{ url_for('serve_image', filename=d.image_filename) }}" alt="">
+            </div>
             <div class="tile-corner-actions">
                 <a href="{{ url_for('design_edit', design_id=d.id) }}" class="icon-btn" aria-label="Edit {{ d.name }}">
                     <svg class="icon icon-sm"><use href="#i-edit"/></svg>
@@ -188,11 +198,11 @@
 {% if pagination.total_pages > 1 %}
 <nav class="actions-row" aria-label="Catalog pages" style="justify-content:center; margin-top:24px; gap:10px;">
     {% if pagination.page > 1 %}
-    <a class="btn btn-secondary btn-sm" href="{{ url_for('designs_list', page=pagination.page - 1, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}">&larr; Previous</a>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('designs_list', page=pagination.page - 1, category=filters.category, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}">&larr; Previous</a>
     {% endif %}
     <span class="result-count tabular">Page {{ pagination.page }} of {{ pagination.total_pages }}</span>
     {% if pagination.page < pagination.total_pages %}
-    <a class="btn btn-primary btn-sm" href="{{ url_for('designs_list', page=pagination.page + 1, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}">Next &rarr;</a>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('designs_list', page=pagination.page + 1, category=filters.category, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}">Next &rarr;</a>
     {% endif %}
 </nav>
 {% endif %}

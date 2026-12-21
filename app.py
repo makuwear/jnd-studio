@@ -870,6 +870,9 @@ def create_app(test_config: dict | None = None) -> Flask:
     # ------------------------------------------------------------------
     def _query_filtered_designs(args):
         q = (args.get("q") or "").strip()
+        category = (args.get("category") or "").strip().lower()
+        if category not in {"ch", "brs"}:
+            category = ""
         w_min_raw = (args.get("weight_min") or "").strip()
         w_max_raw = (args.get("weight_max") or "").strip()
         width_min_raw = (args.get("width_min") or "").strip()
@@ -883,6 +886,12 @@ def create_app(test_config: dict | None = None) -> Flask:
             clauses.append("(LOWER(name) LIKE ? OR LOWER(code) LIKE ?)")
             params.extend([f"%{q.lower()}%", f"%{q.lower()}%"])
 
+        cat_clause = None
+        if category == "ch":
+            cat_clause = "(LOWER(name) LIKE '%chain%' OR LOWER(name) LIKE 'ch %' OR LOWER(name) LIKE 'ch-%' OR LOWER(name) LIKE '% ch%') AND LOWER(name) NOT LIKE '%brs%' AND LOWER(name) NOT LIKE '%bracelet%'"
+        elif category == "brs":
+            cat_clause = "(LOWER(name) LIKE '%brs%' OR LOWER(name) LIKE '%bracelet%')"
+
         try:
             w_min = _parse_optional_float(w_min_raw, "Min weight")
             w_max = _parse_optional_float(w_max_raw, "Max weight")
@@ -894,6 +903,8 @@ def create_app(test_config: dict | None = None) -> Flask:
 
         dim_clauses = ["deleted_at IS NULL"]
         dim_params = []
+        if cat_clause:
+            dim_clauses.append(cat_clause)
         if w_min is not None:
             dim_clauses.append("weight_grams >= ?")
             dim_params.append(w_min)
@@ -920,13 +931,14 @@ def create_app(test_config: dict | None = None) -> Flask:
         db = get_db()
         sql = "SELECT * FROM designs WHERE " + " AND ".join(clauses) + order_by
         designs = db.execute(sql, params).fetchall()
-        if not designs and q and dim_params:
+        if not designs and q and (dim_params or cat_clause):
             designs = db.execute(
                 "SELECT * FROM designs WHERE " + " AND ".join(dim_clauses) + order_by,
                 dim_params,
             ).fetchall()
         filters = {
             "q": q,
+            "category": category,
             "weight_min": w_min_raw,
             "weight_max": w_max_raw,
             "width_min": width_min_raw,
