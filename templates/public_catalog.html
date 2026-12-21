@@ -61,7 +61,7 @@
             {% endif %}
             <img {% if loop.index > 8 %}loading="lazy"{% else %}fetchpriority="high"{% endif %} decoding="async" data-lightbox data-fullsrc="{{ url_for('serve_public_image', filename=full_file) }}" src="{{ url_for('serve_public_image', filename=img_file) }}" alt="{{ d.name }}">
             <div class="tile-zoom-pip" aria-hidden="true">
-                <img loading="lazy" src="{{ url_for('serve_public_image', filename=img_file) }}" alt="">
+                <img loading="lazy" src="{{ url_for('serve_public_image', filename=full_file) }}" alt="">
             </div>
         </div>
         <div class="tile-body">

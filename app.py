@@ -887,10 +887,16 @@ def create_app(test_config: dict | None = None) -> Flask:
             params.extend([f"%{q.lower()}%", f"%{q.lower()}%"])
 
         cat_clause = None
+        cat_params: list[str] = []
         if category == "ch":
-            cat_clause = "(LOWER(name) LIKE '%chain%' OR LOWER(name) LIKE 'ch %' OR LOWER(name) LIKE 'ch-%' OR LOWER(name) LIKE '% ch%') AND LOWER(name) NOT LIKE '%brs%' AND LOWER(name) NOT LIKE '%bracelet%'"
+            cat_clause = (
+                "(LOWER(name) LIKE ? OR LOWER(name) LIKE ? OR LOWER(name) LIKE ? OR LOWER(name) LIKE ?) "
+                "AND LOWER(name) NOT LIKE ? AND LOWER(name) NOT LIKE ?"
+            )
+            cat_params = ["%chain%", "ch %", "ch-%", "% ch%", "%brs%", "%bracelet%"]
         elif category == "brs":
-            cat_clause = "(LOWER(name) LIKE '%brs%' OR LOWER(name) LIKE '%bracelet%')"
+            cat_clause = "(LOWER(name) LIKE ? OR LOWER(name) LIKE ?)"
+            cat_params = ["%brs%", "%bracelet%"]
 
         try:
             w_min = _parse_optional_float(w_min_raw, "Min weight")
@@ -905,6 +911,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         dim_params = []
         if cat_clause:
             dim_clauses.append(cat_clause)
+            dim_params.extend(cat_params)
         if w_min is not None:
             dim_clauses.append("weight_grams >= ?")
             dim_params.append(w_min)
