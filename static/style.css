@@ -1262,13 +1262,13 @@ a, button, .btn, input, select, summary {
     position: absolute;
     right: 6px;
     bottom: 6px;
-    width: 62px;
-    height: 62px;
+    width: 72px;
+    height: 72px;
     border-radius: 6px;
     border: 1.5px solid var(--gold);
     background: #FFFFFF;
     overflow: hidden;
-    box-shadow: 0 2px 8px rgba(35, 21, 53, 0.16);
+    box-shadow: 0 2px 8px rgba(35, 21, 53, 0.18);
     pointer-events: none;
     z-index: 2;
 }
@@ -1278,8 +1278,9 @@ a, button, .btn, input, select, summary {
     height: 100%;
     object-fit: cover;
     object-position: center center;
-    transform: scale(3.5);
+    transform: scale(5.2);
     transform-origin: center center;
+    image-rendering: -webkit-optimize-contrast;
 }
 
 .tile-media img {
@@ -2113,8 +2114,8 @@ tbody tr:last-child td {
     }
 
     .tile-zoom-pip {
-        width: 48px;
-        height: 48px;
+        width: 54px;
+        height: 54px;
         right: 4px;
         bottom: 4px;
     }

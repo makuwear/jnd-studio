@@ -131,7 +131,7 @@
         <div class="tile-media">
             <img loading="lazy" data-lightbox src="{{ url_for('serve_image', filename=d.image_filename) }}" alt="{{ d.name }}">
             <div class="tile-zoom-pip" aria-hidden="true">
-                <img loading="lazy" src="{{ url_for('serve_image', filename=d.image_filename) }}" alt="">
+                <img loading="lazy" src="{{ url_for('serve_image', filename=d.webp_filename or d.image_filename) }}" alt="">
             </div>
             <div class="tile-corner-actions">
                 <a href="{{ url_for('design_edit', design_id=d.id) }}" class="icon-btn" aria-label="Edit {{ d.name }}">
