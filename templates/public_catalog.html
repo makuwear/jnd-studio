@@ -16,12 +16,14 @@
 <div class="actions-row" style="margin-bottom:12px; gap:8px;">
     <a href="{{ url_for('public_catalog', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if not filters.category %}btn-primary{% else %}btn-secondary{% endif %}">All</a>
     <a href="{{ url_for('public_catalog', category='ch', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.category == 'ch' %}btn-primary{% else %}btn-secondary{% endif %}">Chains (CH)</a>
-    <a href="{{ url_for('public_catalog', category='brs', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.category == 'brs' %}btn-primary{% else %}btn-secondary{% endif %}">Bracelets (BRS)</a>
+    <a href="{{ url_for('public_catalog', category='brs', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.category == 'brs' and not filters.subcategory %}btn-primary{% else %}btn-secondary{% endif %}">Bracelets (BRS)</a>
+    <a href="{{ url_for('public_catalog', category='brs', subcategory='cuban', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.subcategory == 'cuban' %}btn-primary{% else %}btn-secondary{% endif %}">Cuban</a>
 </div>
 
 <div class="filter-panel" id="pubFilterPanel">
     <form method="get" action="{{ url_for('public_catalog') }}" class="filter-bar">
         <input type="hidden" name="category" value="{{ filters.category }}">
+        <input type="hidden" name="subcategory" value="{{ filters.subcategory }}">
         <div class="form-group">
             <label for="q">Search name</label>
             <input type="text" id="q" name="q" value="{{ filters.q }}" placeholder="Design name or code">
@@ -82,11 +84,11 @@
 {% if pagination.total_pages > 1 %}
 <nav class="actions-row" aria-label="Catalog pages" style="justify-content:center; margin-top:24px; gap:10px;">
     {% if pagination.page > 1 %}
-    <a class="btn btn-secondary btn-sm" href="{{ url_for('public_catalog', page=pagination.page - 1, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}">&larr; Previous</a>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('public_catalog', page=pagination.page - 1, category=filters.category, subcategory=filters.subcategory, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}">&larr; Previous</a>
     {% endif %}
     <span class="result-count tabular">Page {{ pagination.page }} of {{ pagination.total_pages }}</span>
     {% if pagination.page < pagination.total_pages %}
-    <a class="btn btn-primary btn-sm" href="{{ url_for('public_catalog', page=pagination.page + 1, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}">Next &rarr;</a>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('public_catalog', page=pagination.page + 1, category=filters.category, subcategory=filters.subcategory, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}">Next &rarr;</a>
     {% endif %}
 </nav>
 {% endif %}

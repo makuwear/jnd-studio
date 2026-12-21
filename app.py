@@ -1624,14 +1624,14 @@ def create_app(test_config: dict | None = None) -> Flask:
                 cur = db.execute(
                     """
                     INSERT INTO designs (
-                        name, weight_grams, width_mm, image_filename, stl_filename,
+                        name, subcategory, weight_grams, width_mm, image_filename, stl_filename,
                         original_stl_name, code, phash, dhash, color_vec,
                         webp_filename, thumb_webp_filename, original_image_filename, uploaded_by
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
-                        name, weight, width, bundle["image_filename"], bundle["stl_filename"],
+                        name, _default_subcategory(name), weight, width, bundle["image_filename"], bundle["stl_filename"],
                         bundle["original_stl_name"], f"TMP-{uuid.uuid4().hex[:8]}",
                         bundle["phash"], bundle["dhash"], bundle["color_vec"],
                         bundle["webp_filename"], bundle["thumb_webp_filename"],
@@ -1786,14 +1786,14 @@ def create_app(test_config: dict | None = None) -> Flask:
                 cur = db.execute(
                     """
                     INSERT INTO designs (
-                        name, weight_grams, width_mm, image_filename, stl_filename,
+                        name, subcategory, weight_grams, width_mm, image_filename, stl_filename,
                         original_stl_name, code, phash, dhash, color_vec,
                         webp_filename, thumb_webp_filename, original_image_filename, uploaded_by
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
-                        name, weight, width, bundle["image_filename"], stl_uuid,
+                        name, _default_subcategory(name), weight, width, bundle["image_filename"], stl_uuid,
                         orig_stl_name, f"TMP-{uuid.uuid4().hex[:8]}",
                         bundle["phash"], bundle["dhash"], bundle["color_vec"],
                         bundle["webp_filename"], bundle["thumb_webp_filename"],
@@ -1923,9 +1923,11 @@ def create_app(test_config: dict | None = None) -> Flask:
     def design_new():
         if request.method == "POST":
             name = (request.form.get("name") or "").strip()
+            subcategory_raw = (request.form.get("subcategory") or "").strip()
             weight_raw = (request.form.get("weight_grams") or "").strip()
             width_raw = (request.form.get("width_mm") or "").strip()
             action = request.form.get("action") or "save"
+            subcategory = _default_subcategory(name, subcategory_raw)
 
             created_files: list[Path] = []
             try:
@@ -1960,14 +1962,14 @@ def create_app(test_config: dict | None = None) -> Flask:
                 cur = db.execute(
                     """
                     INSERT INTO designs (
-                        name, weight_grams, width_mm, image_filename, stl_filename,
+                        name, subcategory, weight_grams, width_mm, image_filename, stl_filename,
                         original_stl_name, code, phash, dhash, color_vec,
                         webp_filename, thumb_webp_filename, original_image_filename, uploaded_by
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
-                        name, weight, width, bundle["image_filename"], bundle["stl_filename"],
+                        name, subcategory, weight, width, bundle["image_filename"], bundle["stl_filename"],
                         bundle["original_stl_name"], f"TMP-{uuid.uuid4().hex[:8]}",
                         bundle["phash"], bundle["dhash"], bundle["color_vec"],
                         bundle["webp_filename"], bundle["thumb_webp_filename"],
@@ -1985,12 +1987,12 @@ def create_app(test_config: dict | None = None) -> Flask:
                 for f in created_files:
                     _remove_file_quietly(f)
                 flash(str(exc), "error")
-                return render_template("design_form.html", design=None, form_data={"name": name, "weight_grams": weight_raw, "width_mm": width_raw}), 400
+                return render_template("design_form.html", design=None, form_data={"name": name, "subcategory": subcategory_raw, "weight_grams": weight_raw, "width_mm": width_raw}), 400
             except Exception:
                 for f in created_files:
                     _remove_file_quietly(f)
                 flash("Failed to save design.", "error")
-                return render_template("design_form.html", design=None, form_data={"name": name, "weight_grams": weight_raw, "width_mm": width_raw}), 500
+                return render_template("design_form.html", design=None, form_data={"name": name, "subcategory": subcategory_raw, "weight_grams": weight_raw, "width_mm": width_raw}), 500
 
             flash(f"Design '{name}' added.", "success")
             if action == "save_and_add":
@@ -2009,8 +2011,10 @@ def create_app(test_config: dict | None = None) -> Flask:
 
         if request.method == "POST":
             name = (request.form.get("name") or "").strip()
+            subcategory_raw = (request.form.get("subcategory") or "").strip()
             weight_raw = (request.form.get("weight_grams") or "").strip()
             width_raw = (request.form.get("width_mm") or "").strip()
+            subcategory = _default_subcategory(name, subcategory_raw)
 
             created_files: list[Path] = []
             files_to_delete_after_commit: list[tuple[str, str]] = []
@@ -2066,7 +2070,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                 db.execute(
                     """
                     UPDATE designs
-                    SET name = ?, weight_grams = ?, width_mm = ?,
+                    SET name = ?, subcategory = ?, weight_grams = ?, width_mm = ?,
                         image_filename = ?, original_image_filename = ?,
                         webp_filename = ?, thumb_webp_filename = ?,
                         phash = ?, dhash = ?, color_vec = ?,
@@ -2074,7 +2078,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                     WHERE id = ?
                     """,
                     (
-                        name, weight, width,
+                        name, subcategory, weight, width,
                         new_image_filename, new_orig_img, new_webp, new_thumb,
                         new_phash, new_dhash, new_vec,
                         new_stl_filename, new_original_stl_name, design_id,
@@ -2086,12 +2090,12 @@ def create_app(test_config: dict | None = None) -> Flask:
                 for f in created_files:
                     _remove_file_quietly(f)
                 flash(str(exc), "error")
-                return render_template("design_form.html", design=design, form_data={"name": name, "weight_grams": weight_raw, "width_mm": width_raw}), 400
+                return render_template("design_form.html", design=design, form_data={"name": name, "subcategory": subcategory_raw, "weight_grams": weight_raw, "width_mm": width_raw}), 400
             except Exception:
                 for f in created_files:
                     _remove_file_quietly(f)
                 flash("Failed to update design.", "error")
-                return render_template("design_form.html", design=design, form_data={"name": name, "weight_grams": weight_raw, "width_mm": width_raw}), 500
+                return render_template("design_form.html", design=design, form_data={"name": name, "subcategory": subcategory_raw, "weight_grams": weight_raw, "width_mm": width_raw}), 500
 
             for kind, old_name in files_to_delete_after_commit:
                 _delete_media(kind, old_name)
