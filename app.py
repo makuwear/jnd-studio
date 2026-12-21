@@ -483,11 +483,9 @@ def create_app(test_config: dict | None = None) -> Flask:
             _ensure_column(conn, "designs", "uploaded_by", "TEXT DEFAULT 'admin'", is_pg)
             _ensure_column(conn, "designs", "tag_notes", "TEXT DEFAULT ''", is_pg)
             _ensure_column(conn, "designs", "subcategory", "TEXT DEFAULT ''", is_pg)
-            cur_init = conn.cursor()
-            ph = "%s" if is_pg else "?"
-            cur_init.execute(
-                f"UPDATE designs SET subcategory = 'Cuban' WHERE (subcategory IS NULL OR subcategory = '') "
-                f"AND (LOWER(name) LIKE {ph} OR LOWER(name) LIKE {ph})",
+            conn.execute(
+                "UPDATE designs SET subcategory = 'Cuban' WHERE (subcategory IS NULL OR subcategory = '') "
+                "AND (LOWER(name) LIKE ? OR LOWER(name) LIKE ?)",
                 ("%brs%", "%bracelet%"),
             )
 
