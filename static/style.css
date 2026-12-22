@@ -1260,11 +1260,11 @@ a, button, .btn, input, select, summary {
 
 .tile-zoom-pip {
     position: absolute;
-    right: 6px;
-    bottom: 6px;
-    width: 72px;
-    height: 72px;
-    border-radius: 6px;
+    top: 8px;
+    right: 8px;
+    width: 70px;
+    height: 70px;
+    border-radius: 50%;
     border: 1.5px solid var(--gold);
     background: #FFFFFF;
     overflow: hidden;
@@ -2114,10 +2114,12 @@ tbody tr:last-child td {
     }
 
     .tile-zoom-pip {
-        width: 54px;
-        height: 54px;
-        right: 4px;
-        bottom: 4px;
+        width: 52px;
+        height: 52px;
+        top: 6px;
+        right: 6px;
+        bottom: auto;
+        border-radius: 50%;
     }
 
     .tile-body {
