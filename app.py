@@ -372,6 +372,23 @@ def create_app(test_config: dict | None = None) -> Flask:
     def init_db() -> None:
         is_pg = bool(app.config["DATABASE_URL"])
         if is_pg:
+            probe = PostgresDBWrapper(app.config["DATABASE_URL"])
+            try:
+                has_sub = probe.execute(
+                    "SELECT 1 FROM information_schema.columns WHERE table_name = 'designs' AND column_name = 'subcategory'"
+                ).fetchone()
+                has_karat = probe.execute(
+                    "SELECT 1 FROM information_schema.columns WHERE table_name = 'order_items' AND column_name = 'karat'"
+                ).fetchone()
+                has_settings = probe.execute(
+                    "SELECT 1 FROM information_schema.tables WHERE table_name = 'app_settings'"
+                ).fetchone()
+                if has_sub and has_karat and has_settings:
+                    return
+            except Exception:
+                pass
+            finally:
+                probe.close()
             init_postgres_db(app.config["DATABASE_URL"])
             conn = PostgresDBWrapper(app.config["DATABASE_URL"])
             conn.execute(
