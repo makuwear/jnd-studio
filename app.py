@@ -2592,6 +2592,10 @@ def create_app(test_config: dict | None = None) -> Flask:
     return app
 
 
+if os.environ.get("VERCEL"):
+    app = create_app()
+
+
 if __name__ == "__main__":
     application = create_app()
     application.run(
