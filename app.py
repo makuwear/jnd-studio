@@ -240,10 +240,15 @@ def _remove_file_quietly(path: Path | None) -> None:
 def create_app(test_config: dict | None = None) -> Flask:
     app = Flask(__name__)
 
+    default_data_dir = (
+        Path("/tmp/jnd_data")
+        if os.environ.get("VERCEL")
+        else Path(__file__).resolve().parent / "data"
+    )
     data_dir = Path(
         (test_config or {}).get("DATA_DIR")
         or os.environ.get("DATA_DIR")
-        or Path(__file__).resolve().parent / "data"
+        or default_data_dir
     ).resolve()
     images_dir = Path(
         (test_config or {}).get("IMAGES_DIR")

@@ -1,0 +1,8 @@
+.venv
+data
+tests
+.pytest_cache
+__pycache__
+*.db
+*.sqlite
+*.log
