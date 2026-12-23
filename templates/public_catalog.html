@@ -2,24 +2,55 @@
 {% block title %}Catalog - {{ business_name }}{% endblock %}
 
 {% block public_content %}
-<div class="page-header">
-    <div>
-        <p class="eyebrow">Catalogue</p>
-        <h1 class="page-title">{{ business_name }}</h1>
-        <p class="page-subtitle tabular">{{ pagination.total_count }} design{{ "" if pagination.total_count == 1 else "s" }}</p>
+<section class="store-hero" aria-label="22K Gold Collection">
+    <div class="store-hero-copy">
+        <span class="store-hero-eyebrow">22K GOLD &bull; CHAINS &amp; BRACELETS</span>
+        <h1 class="store-hero-title">All Your 22K Gold Designs, Ready to Order</h1>
+        <p class="store-hero-sub">Explore our complete studio collection of 22K gold chains and bracelets. Tap any design to zoom, search by subcategory or photo, and add straight to your order cart.</p>
+        <div class="store-hero-actions">
+            <a href="#catalog-grid" class="btn btn-primary btn-sm">Browse All ({{ pagination.total_count }})</a>
+            <a href="{{ url_for('public_catalog', category='ch') }}" class="btn btn-secondary btn-sm">22K Chains</a>
+            <a href="{{ url_for('public_catalog', category='brs') }}" class="btn btn-secondary btn-sm">22K Bracelets</a>
+            <a href="{{ url_for('search_by_image') }}" class="btn btn-secondary btn-sm">
+                <svg class="icon icon-sm"><use href="#i-search"/></svg> Search by Photo
+            </a>
+        </div>
+    </div>
+    <div class="store-hero-art" aria-hidden="true">
+        <svg width="150" height="120" viewBox="0 0 150 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="20" y="34" width="48" height="24" rx="12" stroke="#C59B38" stroke-width="2.5"/>
+            <rect x="52" y="48" width="48" height="24" rx="12" stroke="#4F3267" stroke-width="2.5"/>
+            <rect x="84" y="34" width="48" height="24" rx="12" stroke="#C59B38" stroke-width="2.5"/>
+            <circle cx="75" cy="94" r="14" stroke="#C59B38" stroke-width="1.8" stroke-dasharray="3 3"/>
+            <text x="75" y="98" text-anchor="middle" font-family="Inter,sans-serif" font-size="10" font-weight="800" fill="#4F3267">22K</text>
+        </svg>
+        <div class="store-hero-badges">
+            <span>22K Gold Specialists</span>
+            <span>Exact Weight &amp; mm</span>
+            <span>Instant Order Cart</span>
+        </div>
+    </div>
+</section>
+
+<div class="store-toolbar">
+    <div class="store-pills" role="navigation" aria-label="Categories">
+        <a href="{{ url_for('public_catalog', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if not filters.category and not filters.subcategory %}btn-primary{% else %}btn-secondary{% endif %}">All</a>
+        <a href="{{ url_for('public_catalog', category='ch', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.category == 'ch' %}btn-primary{% else %}btn-secondary{% endif %}">Chains (CH)</a>
+        <a href="{{ url_for('public_catalog', category='brs', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.category == 'brs' and not filters.subcategory %}btn-primary{% else %}btn-secondary{% endif %}">Bracelets (BRS)</a>
+        {% for sub in available_subcategories %}
+        <a href="{{ url_for('public_catalog', subcategory=sub|lower, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.subcategory == sub|lower %}btn-primary{% else %}btn-secondary{% endif %}">{{ sub }}</a>
+        {% endfor %}
     </div>
     <button type="button" class="btn btn-secondary btn-sm filter-sheet-btn" data-filter-toggle="pubFilterPanel" aria-expanded="false">
         <svg class="icon icon-sm"><use href="#i-filter"/></svg> Filters
     </button>
 </div>
 
-<div class="actions-row" style="margin-bottom:12px; gap:8px;">
-    <a href="{{ url_for('public_catalog', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if not filters.category %}btn-primary{% else %}btn-secondary{% endif %}">All</a>
-    <a href="{{ url_for('public_catalog', category='ch', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.category == 'ch' %}btn-primary{% else %}btn-secondary{% endif %}">Chains (CH)</a>
-    <a href="{{ url_for('public_catalog', category='brs', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.category == 'brs' and not filters.subcategory %}btn-primary{% else %}btn-secondary{% endif %}">Bracelets (BRS)</a>
-    {% for sub in available_subcategories %}
-    <a href="{{ url_for('public_catalog', subcategory=sub|lower, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.subcategory == sub|lower %}btn-primary{% else %}btn-secondary{% endif %}">{{ sub }}</a>
-    {% endfor %}
+<div class="store-weight-chips">
+    <span class="store-chips-label">Quick weight:</span>
+    <a href="{{ url_for('public_catalog', category=filters.category, subcategory=filters.subcategory, q=filters.q, weight_max=20) }}" class="chip-pill {% if filters.weight_max == '20' and not filters.weight_min %}is-active{% endif %}">Under 20 g</a>
+    <a href="{{ url_for('public_catalog', category=filters.category, subcategory=filters.subcategory, q=filters.q, weight_min=20, weight_max=50) }}" class="chip-pill {% if filters.weight_min == '20' and filters.weight_max == '50' %}is-active{% endif %}">20 – 50 g</a>
+    <a href="{{ url_for('public_catalog', category=filters.category, subcategory=filters.subcategory, q=filters.q, weight_min=50) }}" class="chip-pill {% if filters.weight_min == '50' and not filters.weight_max %}is-active{% endif %}">50 g+</a>
 </div>
 
 <div class="filter-panel" id="pubFilterPanel">
@@ -27,8 +58,8 @@
         <input type="hidden" name="category" value="{{ filters.category }}">
         <input type="hidden" name="subcategory" value="{{ filters.subcategory }}">
         <div class="form-group">
-            <label for="q">Search name</label>
-            <input type="text" id="q" name="q" value="{{ filters.q }}" placeholder="Design name or code">
+            <label for="q">Search design or subcategory</label>
+            <input type="text" id="q" name="q" value="{{ filters.q }}" placeholder="e.g. Cuban, Box, 8mm, JND-0102">
         </div>
         <div class="form-group">
             <label for="weight_min">Weight min (g)</label>
@@ -54,12 +85,17 @@
 </div>
 
 {% if designs %}
-<div class="design-grid">
+<div class="design-grid store-grid" id="catalog-grid">
     {% for d in designs %}
     {% set img_file = d.thumb_webp_filename or d.webp_filename or d.image_filename %}
     {% set full_file = d.webp_filename or d.image_filename %}
-    <div class="design-tile {% if d.id in cart_ids %}is-selected{% endif %}">
+    <div class="design-tile store-tile {% if d.id in cart_ids %}is-selected{% endif %}">
         <div class="tile-media">
+            {% if d.subcategory %}
+            <span class="tile-sub-badge">{{ d.subcategory }}</span>
+            {% else %}
+            <span class="tile-sub-badge">22K Gold</span>
+            {% endif %}
             {% if d.id in cart_ids %}
             <span class="added-chip">In Cart ✓</span>
             {% endif %}
@@ -77,7 +113,7 @@
             <form method="post" action="{{ url_for('cart_add') }}" style="margin-top:auto;">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="design_id" value="{{ d.id }}">
-                <button type="submit" class="btn btn-go big-tile-btn">Add to Cart</button>
+                <button type="submit" class="btn {% if d.id in cart_ids %}btn-secondary{% else %}btn-go{% endif %} big-tile-btn">{% if d.id in cart_ids %}Added ✓ (Add Again){% else %}Add to Cart{% endif %}</button>
             </form>
         </div>
     </div>

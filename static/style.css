@@ -1273,6 +1273,200 @@ a, button, .btn, input, select, summary {
     z-index: 2;
 }
 
+/* --- Public Storefront (GIVA-inspired 22K Gold & Pastel Theme) --- */
+.store-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 24px 28px;
+    margin-bottom: 18px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #FFFDF9 0%, #FDF2F4 52%, #F5F1FB 100%);
+    border: 1px solid #EFE2D2;
+    box-shadow: 0 4px 18px rgba(79, 50, 103, 0.05);
+}
+
+.store-hero-eyebrow {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    color: #8C6422;
+    background: #FDF4DE;
+    border: 1px solid #EAD39C;
+    padding: 4px 10px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+}
+
+.store-hero-title {
+    font-family: var(--font-display);
+    font-size: 28px;
+    line-height: 1.2;
+    color: var(--ink);
+    margin: 0 0 8px;
+}
+
+.store-hero-sub {
+    font-size: 14px;
+    color: var(--ink-soft);
+    max-width: 560px;
+    margin: 0 0 14px;
+}
+
+.store-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.store-hero-art {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.store-hero-badges {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+}
+
+.store-hero-badges span {
+    font-size: 11px;
+    font-weight: 600;
+    color: #4F3267;
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid #E7DDF1;
+    padding: 3px 9px;
+    border-radius: 999px;
+}
+
+.store-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.store-pills {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+}
+
+.store-pills::-webkit-scrollbar {
+    display: none;
+}
+
+.store-pills .btn {
+    white-space: nowrap;
+    border-radius: 999px;
+}
+
+.store-weight-chips {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.store-chips-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-soft);
+}
+
+.chip-pill {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: #FFF9F2;
+    border: 1px solid #EADCC8;
+    color: #5E4B32;
+    text-decoration: none;
+    transition: all 160ms var(--ease);
+}
+
+.chip-pill:hover,
+.chip-pill.is-active {
+    background: #4F3267;
+    border-color: #4F3267;
+    color: #FFFFFF;
+}
+
+.store-tile {
+    border-radius: 14px;
+    border-color: #EFE5D8;
+    transition: transform 180ms var(--ease), box-shadow 180ms var(--ease), border-color 180ms var(--ease);
+}
+
+.store-tile:hover {
+    transform: translateY(-3px);
+    border-color: #D4AF37;
+    box-shadow: 0 10px 24px rgba(79, 50, 103, 0.08);
+}
+
+.store-grid .store-tile:nth-child(4n+1) .tile-media {
+    background: #FDF2F4;
+}
+
+.store-grid .store-tile:nth-child(4n+2) .tile-media {
+    background: #FBF6EA;
+}
+
+.store-grid .store-tile:nth-child(4n+3) .tile-media {
+    background: #F5F2FB;
+}
+
+.store-grid .store-tile:nth-child(4n+4) .tile-media {
+    background: #EFF9F4;
+}
+
+.tile-sub-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 2;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.92);
+    color: #4F3267;
+    border: 1px solid #E7DDF1;
+    pointer-events: none;
+}
+
+@media (max-width: 768px) {
+    .store-hero {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 16px;
+        gap: 12px;
+    }
+
+    .store-hero-title {
+        font-size: 22px;
+    }
+
+    .store-hero-art {
+        display: none;
+    }
+}
+
 .tile-zoom-pip img {
     width: 100%;
     height: 100%;

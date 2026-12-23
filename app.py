@@ -933,8 +933,23 @@ def create_app(test_config: dict | None = None) -> Flask:
         filter_error = None
 
         if q:
-            clauses.append("(LOWER(name) LIKE ? OR LOWER(code) LIKE ? OR LOWER(subcategory) LIKE ?)")
-            params.extend([f"%{q.lower()}%", f"%{q.lower()}%", f"%{q.lower()}%"])
+            tokens = [t.strip() for t in re.split(r"\s+", q.lower()) if t.strip()]
+            for tok in tokens:
+                if tok in {"22k", "22kt", "gold"}:
+                    continue
+                if tok in {"bracelet", "bracelets"}:
+                    clauses.append("(LOWER(name) LIKE ? OR LOWER(name) LIKE ? OR LOWER(subcategory) LIKE ?)")
+                    params.extend(["%brs%", "%bracelet%", "%cuban%"])
+                elif tok in {"chain", "chains"}:
+                    clauses.append("(LOWER(name) LIKE ? OR LOWER(name) LIKE ? OR LOWER(name) LIKE ? OR LOWER(subcategory) LIKE ?)")
+                    params.extend(["%chain%", "ch %", "ch-%", "%chain%"])
+                else:
+                    like = f"%{tok}%"
+                    clauses.append(
+                        "(LOWER(name) LIKE ? OR LOWER(code) LIKE ? OR LOWER(subcategory) LIKE ? "
+                        "OR LOWER(tag_notes) LIKE ? OR CAST(weight_grams AS TEXT) LIKE ? OR CAST(width_mm AS TEXT) LIKE ?)"
+                    )
+                    params.extend([like, like, like, like, like, like])
 
         cat_clause = None
         cat_params: list[str] = []
