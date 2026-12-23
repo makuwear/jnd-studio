@@ -17,7 +17,9 @@
     <a href="{{ url_for('public_catalog', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if not filters.category %}btn-primary{% else %}btn-secondary{% endif %}">All</a>
     <a href="{{ url_for('public_catalog', category='ch', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.category == 'ch' %}btn-primary{% else %}btn-secondary{% endif %}">Chains (CH)</a>
     <a href="{{ url_for('public_catalog', category='brs', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.category == 'brs' and not filters.subcategory %}btn-primary{% else %}btn-secondary{% endif %}">Bracelets (BRS)</a>
-    <a href="{{ url_for('public_catalog', category='brs', subcategory='cuban', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.subcategory == 'cuban' %}btn-primary{% else %}btn-secondary{% endif %}">Cuban</a>
+    {% for sub in available_subcategories %}
+    <a href="{{ url_for('public_catalog', subcategory=sub|lower, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.subcategory == sub|lower %}btn-primary{% else %}btn-secondary{% endif %}">{{ sub }}</a>
+    {% endfor %}
 </div>
 
 <div class="filter-panel" id="pubFilterPanel">

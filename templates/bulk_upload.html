@@ -35,6 +35,16 @@
             </div>
         </div>
 
+        <div class="form-group">
+            <label for="bulk_subcategory">Subcategory for this batch (optional)</label>
+            <input type="text" id="bulk_subcategory" name="subcategory" list="subcategory-options" placeholder="e.g. Cuban, Figaro, Box (leave blank for auto)">
+            <datalist id="subcategory-options">
+                {% for sub in available_subcategories %}
+                <option value="{{ sub }}">
+                {% endfor %}
+            </datalist>
+        </div>
+
         <div class="actions-row">
             <button type="submit" class="btn btn-primary">Upload and import</button>
             <a href="{{ url_for('designs_list') }}" class="btn btn-ghost">Cancel</a>
@@ -50,6 +60,10 @@
     </p>
     <form method="post" action="{{ url_for('design_sync_gdrive') }}" data-loading="Syncing…" id="gdriveSyncForm">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group" style="max-width:360px;">
+            <label for="gdrive_subcategory">Subcategory for synced designs (optional)</label>
+            <input type="text" id="gdrive_subcategory" name="subcategory" list="subcategory-options" value="{{ results.subcategory if results and results.subcategory else '' }}" placeholder="e.g. Cuban, Figaro, Box (leave blank for auto)">
+        </div>
         <button type="submit" class="btn btn-secondary">
             <svg class="icon"><use href="#i-upload"/></svg> Sync from Google Drive
         </button>

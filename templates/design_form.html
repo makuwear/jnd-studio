@@ -26,7 +26,12 @@
 
         <div class="form-group">
             <label for="subcategory">Subcategory (optional)</label>
-            <input type="text" id="subcategory" name="subcategory" value="{{ form_data.get('subcategory', '') }}" placeholder="e.g. Cuban">
+            <input type="text" id="subcategory" name="subcategory" list="subcategory-options" value="{{ form_data.get('subcategory', '') }}" placeholder="e.g. Cuban">
+            <datalist id="subcategory-options">
+                {% for sub in available_subcategories %}
+                <option value="{{ sub }}">
+                {% endfor %}
+            </datalist>
             <div class="field-hint">Bracelets (BRS) default to Cuban automatically if left blank.</div>
         </div>
 

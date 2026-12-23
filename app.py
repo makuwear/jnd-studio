@@ -718,6 +718,17 @@ def create_app(test_config: dict | None = None) -> Flask:
             session["csrf_token"] = token
         return token
 
+    def _get_subcategories() -> list[str]:
+        try:
+            rows = get_db().execute(
+                "SELECT DISTINCT TRIM(subcategory) AS sub FROM designs "
+                "WHERE deleted_at IS NULL AND subcategory IS NOT NULL AND TRIM(subcategory) != '' "
+                "ORDER BY sub ASC"
+            ).fetchall()
+            return [r["sub"] for r in rows if r["sub"]]
+        except Exception:
+            return []
+
     @app.context_processor
     def inject_globals() -> dict:
         cart = session.get("cart", [])
@@ -729,6 +740,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             "current_role": role,
             "cart_count": len(cart),
             "gdrive_enabled": gdrive is not None,
+            "available_subcategories": _get_subcategories(),
         }
 
     @app.before_request
@@ -1232,10 +1244,12 @@ def create_app(test_config: dict | None = None) -> Flask:
             _record_rate_hit("upload")
 
             name = (request.form.get("name") or "").strip()
+            subcategory_raw = (request.form.get("subcategory") or "").strip()
             weight_raw = (request.form.get("weight_grams") or "").strip()
             width_raw = (request.form.get("width_mm") or "").strip()
             img_file = request.files.get("image")
             stl_file = request.files.get("stl")
+            subcategory = _default_subcategory(name, subcategory_raw)
 
             created: list[Path] = []
             try:
@@ -1265,14 +1279,14 @@ def create_app(test_config: dict | None = None) -> Flask:
                 cur = db.execute(
                     """
                     INSERT INTO designs (
-                        name, weight_grams, width_mm, image_filename, stl_filename,
+                        name, subcategory, weight_grams, width_mm, image_filename, stl_filename,
                         original_stl_name, code, phash, dhash, color_vec,
                         webp_filename, thumb_webp_filename, original_image_filename, uploaded_by
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
-                        name, weight, width, bundle["image_filename"], bundle["stl_filename"],
+                        name, subcategory, weight, width, bundle["image_filename"], bundle["stl_filename"],
                         bundle["original_stl_name"], f"TMP-{uuid.uuid4().hex[:8]}",
                         bundle["phash"], bundle["dhash"], bundle["color_vec"],
                         bundle["webp_filename"], bundle["thumb_webp_filename"],
@@ -1595,6 +1609,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     def _import_folder_items(
         folders: dict[str, list[tuple[str, int, callable]]],
         folder_docs: dict[str, list[str]],
+        subcategory_override: str = "",
     ) -> tuple[list[dict], list[dict]]:
         imported: list[dict] = []
         skipped: list[dict] = []
@@ -1651,7 +1666,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
-                        name, _default_subcategory(name), weight, width, bundle["image_filename"], bundle["stl_filename"],
+                        name, _default_subcategory(name, subcategory_override), weight, width, bundle["image_filename"], bundle["stl_filename"],
                         bundle["original_stl_name"], f"TMP-{uuid.uuid4().hex[:8]}",
                         bundle["phash"], bundle["dhash"], bundle["color_vec"],
                         bundle["webp_filename"], bundle["thumb_webp_filename"],
@@ -1676,6 +1691,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         if gdrive is None:
             flash("Google Drive is not configured.", "error")
             return redirect(url_for("design_bulk_upload"))
+        subcategory_raw = (request.form.get("subcategory") or "").strip()
         raw_folders, folder_docs = gdrive.walk_inbox()
         if not raw_folders:
             existing_count = get_db().execute(
@@ -1813,7 +1829,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
-                        name, _default_subcategory(name), weight, width, bundle["image_filename"], stl_uuid,
+                        name, _default_subcategory(name, subcategory_raw), weight, width, bundle["image_filename"], stl_uuid,
                         orig_stl_name, f"TMP-{uuid.uuid4().hex[:8]}",
                         bundle["phash"], bundle["dhash"], bundle["color_vec"],
                         bundle["webp_filename"], bundle["thumb_webp_filename"],
@@ -1840,7 +1856,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             flash(f"Skipped {len(skipped)} folder(s) from Google Drive. See details below.", "error")
         return render_template(
             "bulk_upload.html",
-            results={"imported": imported, "skipped": skipped, "remaining": remaining},
+            results={"imported": imported, "skipped": skipped, "remaining": remaining, "subcategory": subcategory_raw},
         )
 
     @app.route("/designs/bulk", methods=["GET", "POST"])
@@ -1848,6 +1864,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     def design_bulk_upload():
         results = None
         if request.method == "POST":
+            subcategory_raw = (request.form.get("subcategory") or "").strip()
             archive_storage = request.files.get("zip_file")
             if not archive_storage or not archive_storage.filename:
                 flash("Please choose a .zip or .rar file to upload.", "error")
@@ -1893,7 +1910,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                         if not folders:
                             flash("No design folders found inside the .zip file.", "error")
                             return render_template("bulk_upload.html", results=None), 400
-                        imported, skipped = _import_folder_items(folders, folder_docs)
+                        imported, skipped = _import_folder_items(folders, folder_docs, subcategory_raw)
                 else:
                     extract_dir = Path(tmp_dir) / "extracted"
                     extract_dir.mkdir(parents=True, exist_ok=True)
@@ -1927,7 +1944,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                     if not folders:
                         flash("No design folders found inside the .rar file.", "error")
                         return render_template("bulk_upload.html", results=None), 400
-                    imported, skipped = _import_folder_items(folders, folder_docs)
+                    imported, skipped = _import_folder_items(folders, folder_docs, subcategory_raw)
 
             results = {"imported": imported, "skipped": skipped}
             _audit("bulk_upload", f"imported={len(imported)}, skipped={len(skipped)}")
