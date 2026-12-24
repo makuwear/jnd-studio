@@ -53,11 +53,11 @@
 </button>
 
 <div class="actions-row" style="margin-bottom:12px; gap:8px;">
-    <a href="{{ url_for('designs_list', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if not filters.category and not filters.subcategory %}btn-primary{% else %}btn-secondary{% endif %}">All</a>
-    <a href="{{ url_for('designs_list', category='ch', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.category == 'ch' %}btn-primary{% else %}btn-secondary{% endif %}">Chains (CH)</a>
-    <a href="{{ url_for('designs_list', category='brs', q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.category == 'brs' and not filters.subcategory %}btn-primary{% else %}btn-secondary{% endif %}">Bracelets (BRS)</a>
+    <a href="{{ url_for('designs_list', subcategory=filters.subcategory, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if not filters.category %}btn-primary{% else %}btn-secondary{% endif %}">All</a>
+    <a href="{{ url_for('designs_list', category='ch', subcategory=filters.subcategory, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.category == 'ch' %}btn-primary{% else %}btn-secondary{% endif %}">Chains (CH)</a>
+    <a href="{{ url_for('designs_list', category='brs', subcategory=filters.subcategory, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.category == 'brs' %}btn-primary{% else %}btn-secondary{% endif %}">Bracelets (BRS)</a>
     {% for sub in available_subcategories %}
-    <a href="{{ url_for('designs_list', subcategory=sub|lower, q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.subcategory == sub|lower %}btn-primary{% else %}btn-secondary{% endif %}">{{ sub }}</a>
+    <a href="{{ url_for('designs_list', category=filters.category, subcategory=('' if filters.subcategory == sub|lower else sub|lower), q=filters.q, weight_min=filters.weight_min, weight_max=filters.weight_max, width_min=filters.width_min, width_max=filters.width_max) }}" class="btn btn-sm {% if filters.subcategory == sub|lower %}btn-primary{% else %}btn-secondary{% endif %}">{{ sub }}</a>
     {% endfor %}
 </div>
 

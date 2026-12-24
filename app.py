@@ -725,7 +725,13 @@ def create_app(test_config: dict | None = None) -> Flask:
                 "WHERE deleted_at IS NULL AND subcategory IS NOT NULL AND TRIM(subcategory) != '' "
                 "ORDER BY sub ASC"
             ).fetchall()
-            return [r["sub"] for r in rows if r["sub"]]
+            seen: dict[str, str] = {}
+            for r in rows:
+                for part in (r["sub"] or "").split(","):
+                    p = part.strip()
+                    if p and p.lower() not in {"ch", "brs", "chain", "chains", "bracelet", "bracelets"}:
+                        seen.setdefault(p.lower(), p)
+            return sorted(seen.values(), key=lambda x: x.lower())
         except Exception:
             return []
 
@@ -955,13 +961,13 @@ def create_app(test_config: dict | None = None) -> Flask:
         cat_params: list[str] = []
         if category == "ch":
             cat_clause = (
-                "(LOWER(name) LIKE ? OR LOWER(name) LIKE ? OR LOWER(name) LIKE ? OR LOWER(name) LIKE ?) "
+                "(LOWER(name) LIKE ? OR LOWER(name) LIKE ? OR LOWER(name) LIKE ? OR LOWER(name) LIKE ? OR LOWER(subcategory) LIKE ?) "
                 "AND LOWER(name) NOT LIKE ? AND LOWER(name) NOT LIKE ?"
             )
-            cat_params = ["%chain%", "ch %", "ch-%", "% ch%", "%brs%", "%bracelet%"]
+            cat_params = ["%chain%", "ch %", "ch-%", "% ch%", "%chain%", "%brs%", "%bracelet%"]
         elif category == "brs":
-            cat_clause = "(LOWER(name) LIKE ? OR LOWER(name) LIKE ?)"
-            cat_params = ["%brs%", "%bracelet%"]
+            cat_clause = "(LOWER(name) LIKE ? OR LOWER(name) LIKE ? OR LOWER(subcategory) LIKE ?)"
+            cat_params = ["%brs%", "%bracelet%", "%bracelet%"]
 
         try:
             w_min = _parse_optional_float(w_min_raw, "Min weight")
@@ -978,8 +984,10 @@ def create_app(test_config: dict | None = None) -> Flask:
             dim_clauses.append(cat_clause)
             dim_params.extend(cat_params)
         if subcategory:
-            dim_clauses.append("LOWER(subcategory) = ?")
-            dim_params.append(subcategory)
+            dim_clauses.append(
+                "(LOWER(TRIM(subcategory)) = ? OR LOWER(subcategory) LIKE ? OR LOWER(subcategory) LIKE ? OR LOWER(subcategory) LIKE ?)"
+            )
+            dim_params.extend([subcategory, f"{subcategory},%", f"%, {subcategory}", f"%, {subcategory},%"])
         if w_min is not None:
             dim_clauses.append("weight_grams >= ?")
             dim_params.append(w_min)
@@ -1703,16 +1711,15 @@ def create_app(test_config: dict | None = None) -> Flask:
             return explicit.strip()
         parts = [p.strip() for p in (folder_key or "").split("/") if p.strip()]
         generic_skip = {"files", "inbox", "designs", "design", "new folder", "all", "upload", "uploads"}
+        tags: list[str] = []
         for seg in parts[:-1]:
             low = seg.lower()
-            if low in generic_skip:
+            if low in generic_skip or re.match(r"^\d", low) or re.search(r"\b(mm|gm|grm|in|inch)\b", low):
                 continue
-            if re.match(r"^\d", low):
-                continue
-            if re.search(r"\b(mm|gm|grm|in|inch)\b", low):
-                continue
-            if len(seg) >= 2:
-                return seg
+            if len(seg) >= 2 and seg not in tags:
+                tags.append(seg)
+        if tags:
+            return ", ".join(tags)
         return _default_subcategory(name)
 
     def _import_folder_items(
