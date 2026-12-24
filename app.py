@@ -1108,6 +1108,48 @@ def create_app(test_config: dict | None = None) -> Flask:
     def public_scan():
         return render_template("scan.html")
 
+    def _vision_embed_query(img_bytes: bytes) -> list[list[float]] | None:
+        vurl = os.environ.get("VISION_API_URL", "").strip().rstrip("/")
+        if not vurl:
+            return None
+        try:
+            resp = requests.post(
+                f"{vurl}/embed-query",
+                files={"file": ("query.jpg", img_bytes, "image/jpeg")},
+                timeout=45,
+            )
+            if resp.status_code == 200:
+                return resp.json().get("views")
+        except Exception:
+            pass
+        return None
+
+    def _vision_store_design_embeddings(design_id: int, img_bytes: bytes) -> None:
+        vurl = os.environ.get("VISION_API_URL", "").strip().rstrip("/")
+        if not vurl or not app.config.get("DATABASE_URL"):
+            return
+        try:
+            resp = requests.post(
+                f"{vurl}/embed-catalog",
+                files={"file": ("design.jpg", img_bytes, "image/jpeg")},
+                timeout=45,
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                ef = data.get("emb_full")
+                el = data.get("emb_link")
+                if ef and el:
+                    ef_str = "[" + ",".join(f"{x:.6f}" for x in ef) + "]"
+                    el_str = "[" + ",".join(f"{x:.6f}" for x in el) + "]"
+                    db = get_db()
+                    db.execute(
+                        "UPDATE designs SET emb_full = ?::vector, emb_link = ?::vector WHERE id = ?",
+                        (ef_str, el_str, design_id),
+                    )
+                    db.commit()
+        except Exception:
+            pass
+
     @app.route("/search-image", methods=["GET", "POST"])
     def search_by_image():
         exact_matches = []
@@ -1129,6 +1171,40 @@ def create_app(test_config: dict | None = None) -> Flask:
             except Exception:
                 flash("Invalid image file. Please upload a PNG, JPG, or WEBP photo.", "error")
                 return render_template("search_image.html", exact_matches=[], similar_matches=[]), 400
+
+            if app.config.get("DATABASE_URL"):
+                views = _vision_embed_query(raw)
+                if views and len(views) >= 4:
+                    v_strs = ["[" + ",".join(f"{x:.6f}" for x in v) + "]" for v in views[:4]]
+                    try:
+                        vrows = get_db().execute(
+                            """
+                            SELECT *,
+                                   GREATEST(
+                                       1 - (emb_full <=> ?::vector),
+                                       1 - (emb_full <=> ?::vector),
+                                       0.85 * (1 - (emb_link <=> ?::vector)) + 0.15 * (1 - (emb_full <=> ?::vector)),
+                                       0.85 * (1 - (emb_link <=> ?::vector)) + 0.15 * (1 - (emb_full <=> ?::vector))
+                                   ) AS sim
+                            FROM designs
+                            WHERE deleted_at IS NULL AND emb_full IS NOT NULL AND emb_link IS NOT NULL
+                            ORDER BY sim DESC
+                            LIMIT 12
+                            """,
+                            (v_strs[0], v_strs[1], v_strs[2], v_strs[0], v_strs[3], v_strs[1]),
+                        ).fetchall()
+                        if vrows:
+                            for r in vrows:
+                                pct = round(max(0.0, min(100.0, float(r["sim"]) * 100.0)), 1)
+                                entry = {"design": r, "score": pct}
+                                if float(r["sim"]) >= 0.84:
+                                    exact_matches.append(entry)
+                                else:
+                                    similar_matches.append(entry)
+                            similar_matches = similar_matches[:8]
+                            return render_template("search_image.html", exact_matches=exact_matches, similar_matches=similar_matches)
+                    except Exception:
+                        pass
 
             rows = get_db().execute("SELECT * FROM designs WHERE deleted_at IS NULL").fetchall()
             for r in rows:
@@ -1312,6 +1388,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                 code = f"JND-{did:04d}"
                 db.execute("UPDATE designs SET code = ? WHERE id = ?", (code, did))
                 db.commit()
+                _vision_store_design_embeddings(did, img_bytes)
                 _audit("design_uploaded", f"{code} ({name})")
                 return render_template("uploader_upload.html", uploaded_ok=True)
             except ValueError as exc:
@@ -1709,6 +1786,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                 code = f"JND-{did:04d}"
                 db.execute("UPDATE designs SET code = ? WHERE id = ?", (code, did))
                 db.commit()
+                _vision_store_design_embeddings(did, img_bytes)
                 imported.append({"name": name, "weight": weight, "width": width, "code": code})
             except Exception as exc:
                 for f in created_files:
@@ -1873,6 +1951,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                 code = f"JND-{did:04d}"
                 db.execute("UPDATE designs SET code = ? WHERE id = ?", (code, did))
                 db.commit()
+                _vision_store_design_embeddings(did, img_bytes)
                 imported.append({"name": name, "weight": weight, "width": width, "code": code})
             except Exception as exc:
                 for f in created_files:
@@ -2050,6 +2129,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                 code = f"JND-{did:04d}"
                 db.execute("UPDATE designs SET code = ? WHERE id = ?", (code, did))
                 db.commit()
+                _vision_store_design_embeddings(did, img_bytes)
                 _audit("design_added", f"{code} ({name})")
                 if dup:
                     flash(f"Warning: looks similar/duplicate to existing {dup['code']} ({dup['name']}).", "error")
