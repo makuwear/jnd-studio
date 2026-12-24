@@ -2,12 +2,12 @@ name: Keep Alive & Daily Backup
 
 on:
   schedule:
-    - cron: "*/12 * * * *"
+    - cron: "0 6 * * *"
   workflow_dispatch:
 
 jobs:
   keepalive:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping JND Studio to keep Render awake
-        run: curl -fsS --max-time 30 https://jnd-studio.onrender.com/ > /dev/null
+      - name: Health check JND Studio on Vercel
+        run: curl -fsS --max-time 30 https://jnd-studio.vercel.app/ > /dev/null
