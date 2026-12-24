@@ -1621,6 +1621,23 @@ def create_app(test_config: dict | None = None) -> Flask:
         if proc.returncode != 0:
             raise ValueError("Invalid or corrupted .rar file.")
 
+    def _infer_subcategory_from_folder_key(folder_key: str, name: str, explicit: str = "") -> str:
+        if explicit and explicit.strip():
+            return explicit.strip()
+        parts = [p.strip() for p in (folder_key or "").split("/") if p.strip()]
+        generic_skip = {"files", "inbox", "designs", "design", "new folder", "all", "upload", "uploads"}
+        for seg in parts[:-1]:
+            low = seg.lower()
+            if low in generic_skip:
+                continue
+            if re.match(r"^\d", low):
+                continue
+            if re.search(r"\b(mm|gm|grm|in|inch)\b", low):
+                continue
+            if len(seg) >= 2:
+                return seg
+        return _default_subcategory(name)
+
     def _import_folder_items(
         folders: dict[str, list[tuple[str, int, callable]]],
         folder_docs: dict[str, list[str]],
@@ -1681,7 +1698,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
-                        name, _default_subcategory(name, subcategory_override), weight, width, bundle["image_filename"], bundle["stl_filename"],
+                        name, _infer_subcategory_from_folder_key(folder_key, name, subcategory_override), weight, width, bundle["image_filename"], bundle["stl_filename"],
                         bundle["original_stl_name"], f"TMP-{uuid.uuid4().hex[:8]}",
                         bundle["phash"], bundle["dhash"], bundle["color_vec"],
                         bundle["webp_filename"], bundle["thumb_webp_filename"],
@@ -1707,7 +1724,8 @@ def create_app(test_config: dict | None = None) -> Flask:
             flash("Google Drive is not configured.", "error")
             return redirect(url_for("design_bulk_upload"))
         subcategory_raw = (request.form.get("subcategory") or "").strip()
-        raw_folders, folder_docs = gdrive.walk_inbox()
+        force_refresh = request.form.get("auto_batch") != "1"
+        raw_folders, folder_docs = gdrive.walk_inbox(force=force_refresh)
         if not raw_folders:
             existing_count = get_db().execute(
                 "SELECT COUNT(*) AS c FROM designs WHERE deleted_at IS NULL"
@@ -1844,7 +1862,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
-                        name, _default_subcategory(name, subcategory_raw), weight, width, bundle["image_filename"], stl_uuid,
+                        name, _infer_subcategory_from_folder_key(fkey, name, subcategory_raw), weight, width, bundle["image_filename"], stl_uuid,
                         orig_stl_name, f"TMP-{uuid.uuid4().hex[:8]}",
                         bundle["phash"], bundle["dhash"], bundle["color_vec"],
                         bundle["webp_filename"], bundle["thumb_webp_filename"],

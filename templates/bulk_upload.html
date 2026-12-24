@@ -56,13 +56,14 @@
 <div class="panel form-panel" style="margin-top:20px;">
     <h2 class="section-title" style="margin-bottom:6px;">Sync from Google Drive</h2>
     <p class="field-hint" style="margin-bottom:16px;">
-        For huge batches (100 MB &ndash; 300 GB+), upload your extracted design folders into <strong>JND Studio Cloud / Inbox</strong> in Google Drive, then click below.
+        Upload design folders into <strong>JND Studio Cloud / Inbox</strong> in Google Drive. To auto-tag a subcategory, place design folders inside a subcategory folder (e.g. <strong>Inbox / Figaro / CHAIN - ...</strong> or <strong>Inbox / Cuban / BRS - ...</strong>), then click below.
     </p>
     <form method="post" action="{{ url_for('design_sync_gdrive') }}" data-loading="Syncing…" id="gdriveSyncForm">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="auto_batch" id="gdriveAutoBatch" value="0">
         <div class="form-group" style="max-width:360px;">
-            <label for="gdrive_subcategory">Subcategory for synced designs (optional)</label>
-            <input type="text" id="gdrive_subcategory" name="subcategory" list="subcategory-options" value="{{ results.subcategory if results and results.subcategory else '' }}" placeholder="e.g. Cuban, Figaro, Box (leave blank for auto)">
+            <label for="gdrive_subcategory">Subcategory override (optional)</label>
+            <input type="text" id="gdrive_subcategory" name="subcategory" list="subcategory-options" value="{{ results.subcategory if results and results.subcategory else '' }}" placeholder="Auto-detected from Drive folder if blank">
         </div>
         <button type="submit" class="btn btn-secondary">
             <svg class="icon"><use href="#i-upload"/></svg> Sync from Google Drive
@@ -79,11 +80,13 @@
         <strong>{{ results.remaining }} more folder(s) waiting in Google Drive Inbox</strong>
         <p class="field-hint" style="margin:4px 0 0;">Syncing next batch automatically in 2 seconds…</p>
     </div>
-    <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('gdriveSyncForm').submit()">Sync Next Batch Now</button>
+    <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('gdriveAutoBatch').value='1';document.getElementById('gdriveSyncForm').submit()">Sync Next Batch Now</button>
 </div>
 <script>
 setTimeout(function () {
     var f = document.getElementById("gdriveSyncForm");
+    var ab = document.getElementById("gdriveAutoBatch");
+    if (ab) ab.value = "1";
     if (f) f.submit();
 }, 1200);
 </script>
