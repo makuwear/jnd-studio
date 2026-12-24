@@ -939,9 +939,25 @@ def create_app(test_config: dict | None = None) -> Flask:
         filter_error = None
 
         if q:
-            tokens = [t.strip() for t in re.split(r"\s+", q.lower()) if t.strip()]
+            q_work = q.lower()
+            for m in re.finditer(r"\b(\d+(?:\.\d+)?)\s*(?:grm|gm|grams|gram|g)\b", q_work):
+                val = float(m.group(1))
+                tol = max(0.5, val * 0.05)
+                clauses.append("(weight_grams >= ? AND weight_grams <= ?)")
+                params.extend([val - tol, val + tol])
+            q_work = re.sub(r"\b(\d+(?:\.\d+)?)\s*(?:grm|gm|grams|gram|g)\b", " ", q_work)
+
+            for m in re.finditer(r"\b(\d+(?:\.\d+)?)\s*mm\b", q_work):
+                val = float(m.group(1))
+                tol = max(0.3, val * 0.05)
+                clauses.append("(width_mm >= ? AND width_mm <= ?)")
+                params.extend([val - tol, val + tol])
+            q_work = re.sub(r"\b(\d+(?:\.\d+)?)\s*mm\b", " ", q_work)
+
+            tokens = [t.strip() for t in re.split(r"\s+", q_work) if t.strip()]
+            skip_words = {"22k", "22kt", "gold", "grm", "gm", "gram", "grams", "mm", "broad", "broadness", "width", "weight"}
             for tok in tokens:
-                if tok in {"22k", "22kt", "gold"}:
+                if tok in skip_words:
                     continue
                 if tok in {"bracelet", "bracelets"}:
                     clauses.append("(LOWER(name) LIKE ? OR LOWER(name) LIKE ? OR LOWER(subcategory) LIKE ?)")
