@@ -1135,6 +1135,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     def _vision_embed_query(img_bytes: bytes) -> list[list[float]] | None:
         vurl = os.environ.get("VISION_API_URL", "").strip().rstrip("/")
         if not vurl:
+            app.logger.warning("VISION_API_URL is empty")
             return None
         try:
             resp = requests.post(
@@ -1144,8 +1145,9 @@ def create_app(test_config: dict | None = None) -> Flask:
             )
             if resp.status_code == 200:
                 return resp.json().get("views")
-        except Exception:
-            pass
+            app.logger.warning("VISION_API_ERR status=%s body=%s", resp.status_code, resp.text[:200])
+        except Exception as exc:
+            app.logger.warning("VISION_API_EXC %s", exc)
         return None
 
     def _vision_store_design_embeddings(design_id: int, img_bytes: bytes) -> None:
@@ -1227,8 +1229,8 @@ def create_app(test_config: dict | None = None) -> Flask:
                                     similar_matches.append(entry)
                             similar_matches = similar_matches[:8]
                             return render_template("search_image.html", exact_matches=exact_matches, similar_matches=similar_matches)
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        app.logger.warning("PGVECTOR_SEARCH_EXC %s", exc)
 
             rows = get_db().execute("SELECT * FROM designs WHERE deleted_at IS NULL").fetchall()
             for r in rows:
