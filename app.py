@@ -1132,10 +1132,14 @@ def create_app(test_config: dict | None = None) -> Flask:
     def public_scan():
         return render_template("scan.html")
 
+    def _vision_url() -> str:
+        if app.config.get("TESTING"):
+            return ""
+        return (os.environ.get("VISION_API_URL") or "https://jnd-vision.vercel.app").strip().rstrip("/")
+
     def _vision_embed_query(img_bytes: bytes) -> list[list[float]] | None:
-        vurl = os.environ.get("VISION_API_URL", "").strip().rstrip("/")
+        vurl = _vision_url()
         if not vurl:
-            app.logger.warning("VISION_API_URL is empty")
             return None
         try:
             resp = requests.post(
@@ -1151,7 +1155,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         return None
 
     def _vision_store_design_embeddings(design_id: int, img_bytes: bytes) -> None:
-        vurl = os.environ.get("VISION_API_URL", "").strip().rstrip("/")
+        vurl = _vision_url()
         if not vurl or not app.config.get("DATABASE_URL"):
             return
         try:
