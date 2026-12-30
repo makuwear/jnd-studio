@@ -408,4 +408,33 @@
     if ("serviceWorker" in navigator) {
         navigator.serviceWorker.register("/sw.js").catch(function () {});
     }
+
+    // Smooth image reveal over skeleton shimmer
+    document.querySelectorAll(".tile-media.is-loading img").forEach(function (img) {
+        var box = img.closest(".tile-media");
+        if (!box) return;
+        function done() { box.classList.remove("is-loading"); }
+        if (img.complete && img.naturalWidth > 0) {
+            done();
+        } else {
+            img.addEventListener("load", done, { once: true });
+            img.addEventListener("error", done, { once: true });
+        }
+    });
+
+    // Show skeleton grid while navigating between categories/filters
+    var skel = document.getElementById("storeSkeletonGrid");
+    var grid = document.getElementById("catalog-grid");
+    function showSkeleton() {
+        if (skel && grid) {
+            grid.hidden = true;
+            skel.hidden = false;
+        }
+    }
+    document.querySelectorAll("[data-skeleton-nav]").forEach(function (el) {
+        el.addEventListener("click", showSkeleton);
+    });
+    document.querySelectorAll("[data-skeleton-form]").forEach(function (f) {
+        f.addEventListener("submit", showSkeleton);
+    });
 })();

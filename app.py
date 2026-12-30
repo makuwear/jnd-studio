@@ -731,7 +731,8 @@ def create_app(test_config: dict | None = None) -> Flask:
                 for part in (r["sub"] or "").split(","):
                     p = part.strip()
                     if p and p.lower() not in {"ch", "brs", "chain", "chains", "bracelet", "bracelets"}:
-                        seen.setdefault(p.lower(), p)
+                        label = p.upper() if len(p) <= 3 else p.title()
+                        seen.setdefault(p.lower(), label)
             return sorted(seen.values(), key=lambda x: x.lower())
         except Exception:
             return []
