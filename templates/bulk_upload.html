@@ -65,9 +65,14 @@
             <label for="gdrive_subcategory">Subcategory override (optional)</label>
             <input type="text" id="gdrive_subcategory" name="subcategory" list="subcategory-options" value="{{ results.subcategory if results and results.subcategory else '' }}" placeholder="Auto-detected from Drive folder if blank">
         </div>
-        <button type="submit" class="btn btn-secondary">
-            <svg class="icon"><use href="#i-upload"/></svg> Sync from Google Drive
-        </button>
+        <div class="actions-row" style="gap:10px; flex-wrap:wrap;">
+            <button type="submit" class="btn btn-secondary">
+                <svg class="icon"><use href="#i-upload"/></svg> Sync from Google Drive
+            </button>
+            <a href="{{ url_for('design_drive_uploader') }}" class="btn btn-primary">
+                <svg class="icon"><use href="#i-upload"/></svg> Upload Directly to Drive (No Limit)
+            </a>
+        </div>
     </form>
 </div>
 {% endif %}

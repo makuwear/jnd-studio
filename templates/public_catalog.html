@@ -102,13 +102,13 @@
     {% set img_file = d.thumb_webp_filename or d.webp_filename or d.image_filename %}
     {% set full_file = d.webp_filename or d.image_filename %}
     <div class="design-tile store-tile {% if d.id in cart_ids %}is-selected{% endif %}">
-        <div class="tile-media is-loading">
+        <div class="tile-media">
             {% if d.id in cart_ids %}
             <span class="added-chip">In Cart ✓</span>
             {% endif %}
             <img {% if loop.index > 8 %}loading="lazy"{% else %}fetchpriority="high"{% endif %} decoding="async" data-lightbox data-fullsrc="{{ url_for('serve_public_image', filename=full_file) }}" src="{{ url_for('serve_public_image', filename=img_file) }}" alt="{{ d.name }}">
             <div class="tile-zoom-pip" aria-hidden="true">
-                <img loading="lazy" src="{{ url_for('serve_public_image', filename=full_file) }}" alt="">
+                <img {% if loop.index > 8 %}loading="lazy"{% endif %} decoding="async" src="{{ url_for('serve_public_image', filename=img_file) }}" alt="">
             </div>
         </div>
         <div class="tile-body">

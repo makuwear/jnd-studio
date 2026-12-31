@@ -1029,12 +1029,16 @@ def create_app(test_config: dict | None = None) -> Flask:
         else:
             order_by = " ORDER BY id DESC"
 
+        cols = (
+            "id, name, code, subcategory, weight_grams, width_mm, "
+            "image_filename, webp_filename, thumb_webp_filename, original_stl_name, tag_notes"
+        )
         db = get_db()
-        sql = "SELECT * FROM designs WHERE " + " AND ".join(clauses) + order_by
+        sql = f"SELECT {cols} FROM designs WHERE " + " AND ".join(clauses) + order_by
         designs = db.execute(sql, params).fetchall()
         if not designs and q and (dim_params or cat_clause):
             designs = db.execute(
-                "SELECT * FROM designs WHERE " + " AND ".join(dim_clauses) + order_by,
+                f"SELECT {cols} FROM designs WHERE " + " AND ".join(dim_clauses) + order_by,
                 dim_params,
             ).fetchall()
         filters = {
@@ -2001,6 +2005,31 @@ def create_app(test_config: dict | None = None) -> Flask:
             "bulk_upload.html",
             results={"imported": imported, "skipped": skipped, "remaining": remaining, "subcategory": subcategory_raw},
         )
+
+    @app.route("/designs/drive-uploader")
+    @role_required("admin", "uploader")
+    def design_drive_uploader():
+        return render_template("drive_uploader.html")
+
+    @app.route("/api/gdrive-upload-session", methods=["POST"])
+    @role_required("admin", "uploader")
+    def api_gdrive_upload_session():
+        if gdrive is None:
+            return jsonify({"error": "Google Drive is not configured."}), 400
+        payload = request.get_json(silent=True) or {}
+        raw_parts = payload.get("path_parts") or []
+        filename = (payload.get("filename") or "").strip()
+        mime_type = (payload.get("mime_type") or "application/octet-stream").strip()
+        size = int(payload.get("size") or 0)
+        if not filename:
+            return jsonify({"error": "Missing filename."}), 400
+        clean_parts = [str(p).strip() for p in raw_parts if str(p).strip() and str(p).strip() not in {".", ".."}]
+        origin = request.headers.get("Origin") or request.host_url.rstrip("/")
+        try:
+            upload_url = gdrive.create_resumable_upload_url(clean_parts, filename, mime_type, size, origin=origin)
+            return jsonify({"upload_url": upload_url})
+        except Exception as exc:
+            return jsonify({"error": str(exc)}), 500
 
     @app.route("/designs/bulk", methods=["GET", "POST"])
     @login_required

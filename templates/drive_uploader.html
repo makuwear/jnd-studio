@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}Direct Drive Uploader - {{ business_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<a href="{{ url_for('designs_list') }}">Designs</a> <span>/</span> <a href="{{ url_for('design_bulk_upload') }}">Bulk upload</a> <span>/</span> <strong>Direct Drive Uploader</strong>
+{% endblock %}
+
+{% block page_tip %}Tip: Files upload straight from your browser to your 5 TB Google Drive — zero Vercel size or bandwidth limits{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <p class="eyebrow">5 TB Google Drive</p>
+        <h1 class="page-title">Direct Bulk Drive Uploader</h1>
+        <p class="page-subtitle">Upload unlimited design folders (images + .stl files) directly to JND Studio Cloud / Inbox with no 4.5 MB limit</p>
+    </div>
+    <a href="{{ url_for('design_bulk_upload') }}" class="btn btn-secondary btn-sm">Back to Bulk Upload</a>
+</div>
+
+{% if not gdrive_enabled %}
+<div class="panel form-panel">
+    <p class="field-hint">Google Drive is not configured on this server.</p>
+</div>
+{% else %}
+<div class="panel form-panel" style="max-width:720px;">
+    <div class="form-group">
+        <label for="driveSubcategory">Subcategory folder name (optional)</label>
+        <input type="text" id="driveSubcategory" list="subcategory-options" placeholder="e.g. South Chains, Cuban, Figaro (puts uploads inside Inbox / Subcategory)">
+        <datalist id="subcategory-options">
+            {% for sub in available_subcategories %}
+            <option value="{{ sub }}">
+            {% endfor %}
+        </datalist>
+        <div class="field-hint">Leave blank if your selected folder already has subcategory subfolders inside it.</div>
+    </div>
+
+    <div class="form-group">
+        <label for="folderPicker">1. Choose Design Folder (contains subfolders with image + .stl files)</label>
+        <div class="file-drop" style="cursor:pointer;" onclick="document.getElementById('folderPicker').click()">
+            <input type="file" id="folderPicker" webkitdirectory directory multiple style="display:none;">
+            <div class="file-drop-preview"><svg class="icon"><use href="#i-upload"/></svg></div>
+            <div>
+                <div class="file-drop-title" id="pickerTitle">Click to select a folder of designs</div>
+                <div class="file-drop-meta" id="pickerMeta">Uploads directly to Google Drive &bull; Supports hundreds of files &amp; large .stl files</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="uploadProgressWrap" hidden style="margin:16px 0;">
+        <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;">
+            <strong id="uploadStatusText">Preparing…</strong>
+            <span id="uploadCountText" class="tabular">0 / 0</span>
+        </div>
+        <div style="height:10px; background:#EFE8DC; border-radius:999px; overflow:hidden;">
+            <div id="uploadProgressBar" style="height:100%; width:0%; background:var(--gold); transition:width 150ms ease;"></div>
+        </div>
+        <div id="uploadErrorLog" style="margin-top:8px; font-size:12px; color:var(--ruby);"></div>
+    </div>
+
+    <div class="actions-row" style="gap:10px; flex-wrap:wrap; margin-top:16px;">
+        <button type="button" id="startDriveUploadBtn" class="btn btn-primary" disabled>
+            <svg class="icon"><use href="#i-upload"/></svg> Start Direct Drive Upload
+        </button>
+        <form method="post" action="{{ url_for('design_sync_gdrive') }}" id="syncAfterDriveForm" style="display:inline;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="subcategory" id="syncSubInput" value="">
+            <button type="submit" id="syncAfterDriveBtn" class="btn btn-go" hidden>Sync Uploaded Designs Now ✓</button>
+        </form>
+    </div>
+</div>
+
+<script>
+(function () {
+    var picker = document.getElementById("folderPicker");
+    var startBtn = document.getElementById("startDriveUploadBtn");
+    var titleEl = document.getElementById("pickerTitle");
+    var metaEl = document.getElementById("pickerMeta");
+    var wrap = document.getElementById("uploadProgressWrap");
+    var statusText = document.getElementById("uploadStatusText");
+    var countText = document.getElementById("uploadCountText");
+    var bar = document.getElementById("uploadProgressBar");
+    var errLog = document.getElementById("uploadErrorLog");
+    var syncBtn = document.getElementById("syncAfterDriveBtn");
+    var syncSub = document.getElementById("syncSubInput");
+    var subInput = document.getElementById("driveSubcategory");
+    var csrf = "{{ csrf_token() }}";
+    var selectedFiles = [];
+
+    picker.addEventListener("change", function () {
+        selectedFiles = Array.from(picker.files || []).filter(function (f) {
+            var n = f.name.toLowerCase();
+            return !n.startsWith(".") && n !== "thumbs.db" && n !== "desktop.ini";
+        });
+        if (!selectedFiles.length) {
+            startBtn.disabled = true;
+            return;
+        }
+        var totalMb = selectedFiles.reduce(function (s, f) { return s + f.size; }, 0) / (1024 * 1024);
+        titleEl.textContent = selectedFiles.length + " file(s) ready (" + totalMb.toFixed(1) + " MB)";
+        metaEl.textContent = "Click 'Start Direct Drive Upload' to send straight to Google Drive";
+        startBtn.disabled = false;
+        syncBtn.hidden = true;
+    });
+
+    startBtn.addEventListener("click", async function () {
+        if (!selectedFiles.length) return;
+        startBtn.disabled = true;
+        wrap.hidden = false;
+        errLog.textContent = "";
+        var subVal = (subInput.value || "").trim();
+        syncSub.value = subVal;
+        var done = 0;
+        var failed = 0;
+        var total = selectedFiles.length;
+
+        for (var i = 0; i < total; i++) {
+            var file = selectedFiles[i];
+            var rel = (file.webkitRelativePath || file.name).split("/").filter(Boolean);
+            var dirParts = rel.slice(0, -1);
+            if (subVal) {
+                dirParts = [subVal].concat(dirParts);
+            }
+            statusText.textContent = "Uploading " + file.name + "…";
+            countText.textContent = done + " / " + total;
+            try {
+                var sessRes = await fetch("{{ url_for('api_gdrive_upload_session') }}", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+                    body: JSON.stringify({
+                        path_parts: dirParts,
+                        filename: file.name,
+                        mime_type: file.type || "application/octet-stream",
+                        size: file.size
+                    })
+                });
+                var sessData = await sessRes.json();
+                if (!sessRes.ok || !sessData.upload_url) {
+                    throw new Error(sessData.error || "Session failed");
+                }
+                var putRes = await fetch(sessData.upload_url, {
+                    method: "PUT",
+                    headers: { "Content-Type": file.type || "application/octet-stream" },
+                    body: file
+                });
+                if (!putRes.ok) {
+                    throw new Error("Drive upload HTTP " + putRes.status);
+                }
+                done++;
+            } catch (err) {
+                failed++;
+                errLog.textContent += file.name + ": " + err.message + " | ";
+            }
+            var pct = Math.round(((done + failed) / total) * 100);
+            bar.style.width = pct + "%";
+            countText.textContent = (done + failed) + " / " + total;
+        }
+
+        statusText.textContent = failed ? ("Done with " + failed + " error(s)") : "All files uploaded to Google Drive ✓";
+        syncBtn.hidden = false;
+        startBtn.disabled = false;
+    });
+})();
+</script>
+{% endif %}
+{% endblock %}

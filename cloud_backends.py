@@ -183,6 +183,38 @@ class GDriveStorage:
                     }
         return self._folders[kind]
 
+    def create_resumable_upload_url(
+        self,
+        rel_folder_parts: list[str],
+        filename: str,
+        mime_type: str,
+        size: int,
+        origin: str = "",
+    ) -> str:
+        """Create a pre-authenticated Google Drive resumable upload URL for direct browser upload."""
+        parent_id = self._folder_id("inbox")
+        for part in rel_folder_parts:
+            clean = (part or "").strip()
+            if clean:
+                parent_id = self._ensure_folder(clean, parent_id)
+        tok = self._access_token()
+        headers = {
+            "Authorization": f"Bearer {tok}",
+            "Content-Type": "application/json; charset=UTF-8",
+            "X-Upload-Content-Type": mime_type or "application/octet-stream",
+            "X-Upload-Content-Length": str(max(0, int(size))),
+        }
+        if origin:
+            headers["Origin"] = origin
+        init_resp = requests.post(
+            "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id",
+            headers=headers,
+            json={"name": filename, "parents": [parent_id]},
+            timeout=30,
+        )
+        init_resp.raise_for_status()
+        return init_resp.headers["Location"]
+
     def _all_folder_ids(self, kind: str) -> list[str]:
         if kind not in {"images", "stl", "inbox"}:
             return [self._folder_id(kind)]

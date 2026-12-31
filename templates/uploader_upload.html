@@ -10,7 +10,12 @@
 </div>
 {% else %}
 <div class="panel form-panel" style="margin:16px auto;">
-    <h1 class="page-title" style="margin-bottom:16px;">Upload Design</h1>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:16px; flex-wrap:wrap;">
+        <h1 class="page-title" style="margin:0;">Upload Design</h1>
+        {% if gdrive_enabled %}
+        <a href="{{ url_for('design_drive_uploader') }}" class="btn btn-secondary btn-sm">Bulk Folder Upload (Drive)</a>
+        {% endif %}
+    </div>
     <form method="post" enctype="multipart/form-data" data-loading="Uploading…">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-group">

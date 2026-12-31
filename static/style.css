@@ -1520,25 +1520,6 @@ a, button, .btn, input, select, summary {
     animation: jndShimmer 1.3s infinite linear;
 }
 
-.tile-media.is-loading {
-    position: relative;
-}
-
-.tile-media.is-loading::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(90deg, rgba(255,255,255,0) 25%, rgba(255,255,255,0.6) 50%, rgba(255,255,255,0) 75%);
-    background-size: 200% 100%;
-    animation: jndShimmer 1.3s infinite linear;
-    pointer-events: none;
-    z-index: 1;
-}
-
-.tile-media.is-loading img {
-    opacity: 0;
-}
-
 .tile-media img {
     transition: opacity 220ms ease, transform 200ms var(--ease);
 }
@@ -1550,6 +1531,124 @@ a, button, .btn, input, select, summary {
 .skeleton-line {
     border-radius: 6px;
     margin-bottom: 8px;
+}
+
+@media (max-width: 768px) {
+    .store-hero-slim {
+        padding: 14px;
+        margin-bottom: 10px;
+        border-radius: 12px;
+    }
+
+    .store-hero-eyebrow {
+        font-size: 10px;
+        padding: 3px 8px;
+        margin-bottom: 6px;
+    }
+
+    .store-hero-title {
+        font-size: 19px;
+        margin-bottom: 4px;
+    }
+
+    .store-hero-sub {
+        font-size: 12.5px;
+        margin-bottom: 10px;
+        line-height: 1.4;
+    }
+
+    .store-hero-actions {
+        gap: 6px;
+    }
+
+    .store-hero-actions .btn {
+        font-size: 12px;
+        padding: 6px 10px;
+        min-height: 34px;
+    }
+
+    .store-toolbar {
+        gap: 6px;
+        margin-bottom: 8px;
+    }
+
+    .store-pills {
+        -webkit-overflow-scrolling: touch;
+        gap: 6px;
+    }
+
+    .store-pills .btn {
+        font-size: 12px;
+        padding: 6px 11px;
+        min-height: 34px;
+    }
+
+    .store-filter-toggle {
+        flex-shrink: 0;
+        font-size: 12px;
+        padding: 6px 10px;
+        min-height: 34px;
+    }
+
+    .store-collections-bar {
+        gap: 6px;
+        margin-bottom: 10px;
+    }
+
+    .store-chips-label {
+        font-size: 11px;
+        flex-shrink: 0;
+    }
+
+    .chip-pill {
+        font-size: 11.5px;
+        padding: 4px 10px;
+        white-space: nowrap;
+    }
+
+    .store-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
+
+    .store-tile {
+        border-radius: 12px;
+    }
+
+    .store-tile .tile-zoom-pip {
+        width: 44px;
+        height: 44px;
+        top: 6px;
+        right: 6px;
+    }
+
+    .store-tile .tile-body {
+        padding: 9px;
+        gap: 4px;
+    }
+
+    .tile-collection-eyebrow {
+        font-size: 9.5px;
+        margin-bottom: 0;
+    }
+
+    .tile-name-clamp {
+        font-size: 12.5px;
+        line-height: 1.3;
+        min-height: 32px;
+    }
+
+    .store-tile .tile-specs {
+        font-size: 11.5px;
+        gap: 8px;
+    }
+
+    .store-tile .big-tile-btn {
+        min-height: 36px;
+        font-size: 12.5px;
+        padding: 6px 8px;
+        border-radius: 8px;
+    }
 }
 
 .tile-zoom-pip img {
