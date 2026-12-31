@@ -13,7 +13,7 @@
     <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:16px; flex-wrap:wrap;">
         <h1 class="page-title" style="margin:0;">Upload Design</h1>
         {% if gdrive_enabled %}
-        <a href="{{ url_for('design_drive_uploader') }}" class="btn btn-secondary btn-sm">Bulk Folder Upload (Drive)</a>
+        <a href="{{ url_for('design_drive_uploader') }}" class="btn btn-secondary btn-sm">Bulk Folder Upload</a>
         {% endif %}
     </div>
     <form method="post" enctype="multipart/form-data" data-loading="Uploading…">
