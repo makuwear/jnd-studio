@@ -7,14 +7,18 @@
 
 {% block page_tip %}Tip: Files upload straight from your browser to your 5 TB Google Drive — zero Vercel size or bandwidth limits{% endblock %}
 
-{% block content %}
+{% macro drive_uploader_body() %}
 <div class="page-header">
     <div>
         <p class="eyebrow">5 TB Google Drive</p>
         <h1 class="page-title">Direct Bulk Drive Uploader</h1>
         <p class="page-subtitle">Upload unlimited design folders (images + .stl files) directly to JND Studio Cloud / Inbox with no 4.5 MB limit</p>
     </div>
+    {% if current_role == 'admin' %}
     <a href="{{ url_for('design_bulk_upload') }}" class="btn btn-secondary btn-sm">Back to Bulk Upload</a>
+    {% else %}
+    <a href="{{ url_for('uploader_upload') }}" class="btn btn-secondary btn-sm">Single Upload</a>
+    {% endif %}
 </div>
 
 {% if not gdrive_enabled %}
@@ -61,11 +65,13 @@
         <button type="button" id="startDriveUploadBtn" class="btn btn-primary" disabled>
             <svg class="icon"><use href="#i-upload"/></svg> Start Direct Drive Upload
         </button>
+        {% if current_role == 'admin' %}
         <form method="post" action="{{ url_for('design_sync_gdrive') }}" id="syncAfterDriveForm" style="display:inline;">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="subcategory" id="syncSubInput" value="">
             <button type="submit" id="syncAfterDriveBtn" class="btn btn-go" hidden>Sync Uploaded Designs Now ✓</button>
         </form>
+        {% endif %}
     </div>
 </div>
 
@@ -99,7 +105,7 @@
         titleEl.textContent = selectedFiles.length + " file(s) ready (" + totalMb.toFixed(1) + " MB)";
         metaEl.textContent = "Click 'Start Direct Drive Upload' to send straight to Google Drive";
         startBtn.disabled = false;
-        syncBtn.hidden = true;
+        if (syncBtn) syncBtn.hidden = true;
     });
 
     startBtn.addEventListener("click", async function () {
@@ -108,7 +114,7 @@
         wrap.hidden = false;
         errLog.textContent = "";
         var subVal = (subInput.value || "").trim();
-        syncSub.value = subVal;
+        if (syncSub) syncSub.value = subVal;
         var done = 0;
         var failed = 0;
         var total = selectedFiles.length;
@@ -156,10 +162,13 @@
         }
 
         statusText.textContent = failed ? ("Done with " + failed + " error(s)") : "All files uploaded to Google Drive ✓";
-        syncBtn.hidden = false;
+        if (syncBtn) syncBtn.hidden = false;
         startBtn.disabled = false;
     });
 })();
 </script>
 {% endif %}
-{% endblock %}
+{% endmacro %}
+
+{% block content %}{{ drive_uploader_body() }}{% endblock %}
+{% block uploader_content %}{{ drive_uploader_body() }}{% endblock %}
